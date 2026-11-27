@@ -1,4 +1,4 @@
-/* رفیق — سروس ورکر (cache-first / stale-while-revalidate)
+/* سعد بیٹا — سروس ورکر (cache-first / stale-while-revalidate)
    مقصد صرف انسٹال ایبلٹی اور ایپ شیل کی تیز لوڈنگ ہے۔
    Gemini API اور تصویر والی کالز ہمیشہ نیٹ سے جاتی ہیں (POST ویسے بھی یہاں نہیں آتا)۔ */
 const CACHE = 'rafiq-shell-v1';

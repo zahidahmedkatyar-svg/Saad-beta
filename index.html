@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<title>رفیق — زاہد کا ذاتی اسسٹنٹ</title>
+<title>سعد بیٹا — زاہد کا ذاتی اسسٹنٹ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -125,7 +125,7 @@
 <body>
 <header>
   <div>
-    <div class="title" id="hdrName">رفیق</div>
+    <div class="title" id="hdrName">سعد بیٹا</div>
     <div class="sub">زاہد بھائی کا ذاتی اسسٹنٹ — بول کر بات کریں</div>
   </div>
   <button class="icon-btn" id="openSettings" title="ترتیبات">⚙️</button>
@@ -157,7 +157,7 @@
     <div class="hint">Key یہاں ڈال کر «محفوظ کریں» دبائیں۔ یہ key کسی سرور پر نہیں جاتی — صرف آپ کے اسی فون کے براؤزر میں رہتی ہے۔</div>
 
     <label>اسسٹنٹ کا نام (جس نام سے آپ اسے بلائیں گے)</label>
-    <input id="nameIn" type="text" placeholder="رفیق">
+    <input id="nameIn" type="text" placeholder="سعد بیٹا">
 
     <label>زبان — یہ سیٹنگ صرف مائیک کی زبان بدلتی ہے</label>
     <select id="langSel">
@@ -176,7 +176,7 @@
     </select>
 
     <h3>📲 ہوم اسکرین پر لگائیں</h3>
-    <div class="hint">اگر یہ لنک کسی اور ایپ کے اندر کھلا ہے (مثلاً Muse ایپ یا واٹس ایپ کے اندر) تو وہاں «Add to Home Screen» نظر نہیں آئے گا۔ طریقہ: یہ لنک کاپی کریں، فون کی <b>Chrome</b> ایپ میں کھولیں، پھر اوپر ⁝ (تین نقطے) مینیو سے <b>«Add to Home screen / Install app»</b> دبائیں — «رفیق» کا آئیکن ہوم اسکرین پر آ جائے گا اور ایپ پوری اسکرین پر کھلے گی۔</div>
+    <div class="hint">اگر یہ لنک کسی اور ایپ کے اندر کھلا ہے (مثلاً Muse ایپ یا واٹس ایپ کے اندر) تو وہاں «Add to Home Screen» نظر نہیں آئے گا۔ طریقہ: یہ لنک کاپی کریں، فون کی <b>Chrome</b> ایپ میں کھولیں، پھر اوپر ⁝ (تین نقطے) مینیو سے <b>«Add to Home screen / Install app»</b> دبائیں — «سعد بیٹا» کا آئیکن ہوم اسکرین پر آ جائے گا اور ایپ پوری اسکرین پر کھلے گی۔</div>
 
     <h3>📇 رابطے (کال اور میسج کے لیے)</h3>
     <button class="save" id="pickContacts" style="background:#1fae54; margin-top:4px;">📇 فون سے رابطے منتخب کریں — ایک ساتھ کئی</button>
@@ -203,7 +203,7 @@ const LS = {
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
 let apiKey   = LS.get('za_key', '');
-let astName  = LS.get('za_name', 'رفیق');
+let astName  = LS.get('za_name', 'سعد بیٹا');
 let langPref = LS.get('za_lang', 'auto');            // مائیک کی زبان: 'auto' | 'ur' | 'sd' | 'hi' — جواب ہمیشہ زاہد بھائی کی زبان میں
 let convoLang = 'ur';                                // موجودہ گفتگو کی زبان: 'ur' | 'sd' | 'hi'
 let contacts = LS.get('za_contacts', []);           // [{name, phone}]
@@ -244,7 +244,7 @@ function voiceChatChain(){
 const $ = id => document.getElementById(id);
 const chatEl = $('chat'), statusEl = $('status');
 function setStatus(t){ statusEl.textContent = t || ''; }
-function assistantName(){ return (astName || 'رفیق').trim() || 'رفیق'; }
+function assistantName(){ return (astName || 'سعد بیٹا').trim() || 'سعد بیٹا'; }
 function applyName(){ $('hdrName').textContent = assistantName(); document.title = assistantName() + ' — زاہد کا ذاتی اسسٹنٹ'; }
 
 function systemPrompt(forVoice){
@@ -1423,7 +1423,7 @@ $('openSettings').onclick = openSettings;
 $('closeSettings').onclick = () => $('settings').classList.remove('open');
 $('saveSettings').onclick = () => {
   apiKey = $('keyIn').value.trim(); LS.set('za_key', apiKey);
-  astName = $('nameIn').value.trim() || 'رفیق'; LS.set('za_name', astName);
+  astName = $('nameIn').value.trim() || 'سعد بیٹا'; LS.set('za_name', astName);
   langPref = $('langSel').value; LS.set('za_lang', langPref);
   chatModelPref = $('modelSel').value; LS.set('za_chat_model', chatModelPref);
   applyName();
