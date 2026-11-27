@@ -159,14 +159,15 @@
     <label>اسسٹنٹ کا نام (جس نام سے آپ اسے بلائیں گے)</label>
     <input id="nameIn" type="text" placeholder="سعد بیٹا">
 
-    <label>زبان — یہ سیٹنگ صرف مائیک کی زبان بدلتی ہے</label>
+    <label>زبان — جواب کی طے شدہ زبان (اصل اصول: جواب ہمیشہ آپ کی اپنی زبان میں)</label>
     <select id="langSel">
-      <option value="auto">خودکار — مائیک اردو کے لیے تیار رہے</option>
-      <option value="ur">اردو — مائیک اردو کے لیے</option>
-      <option value="sd">سندھی — مائیک سندھی کے لیے (آزمائش)</option>
-      <option value="hi">ہندی — مائیک ہندی کے لیے</option>
+      <option value="auto">خودکار — جواب آپ کی زبان میں (زبان واضح نہ ہو تو اردو)</option>
+      <option value="ur">اردو</option>
+      <option value="sd">سندھی (آزمائش)</option>
+      <option value="hi">ہندی</option>
+      <option value="en">English — انگریزی</option>
     </select>
-    <div class="hint">جواب ہمیشہ اسی زبان میں آئے گا جس میں آپ بات کریں گے — اردو، سندھی یا ہندی۔ نوٹ: سندھی آواز کی پہچان فون/براؤزر کی سپورٹ پر منحصر ہے — نہ چلے تو ایپ رکے گی نہیں؛ سندھی میں لکھ کر بات اور اس کا جواب پھر بھی چلے گا، اور آواز والا جواب نہ آئے تو لکھا ہوا جواب ملتا رہے گا۔</div>
+    <div class="hint">جواب ہمیشہ اسی زبان میں آئے گا جس میں آپ بات کریں گے — اردو، سندھی، ہندی یا انگریزی (English)؛ انگریزی میں بولیں یا لکھیں تو جواب بھی انگریزی میں ملے گا، آواز سمیت۔ یہ سیٹنگ صرف طے شدہ زبان بتاتی ہے: زبان واضح نہ ہو تو جواب اسی زبان میں شروع ہوگا۔</div>
 
     <label>بات چیت کا ماڈل (عام طور پر پہلا ہی رہنے دیں — کوئی ماڈل ناکام ہو تو ایپ خود اگلا آزما لیتی ہے)</label>
     <select id="modelSel" dir="ltr">
@@ -174,6 +175,12 @@
       <option value="gemini-3.8-flash">gemini-3.8-flash — نیا</option>
       <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite — ہلکا</option>
     </select>
+
+    <label style="display:flex; align-items:flex-start; gap:10px; font-size:16px; color:#111111; margin-top:16px;">
+      <input type="checkbox" id="ttsFallbackToggle" style="width:auto; flex:0 0 auto; margin-top:4px;">
+      <span>مردانہ آواز کا کوٹہ ختم ہو تو فون کی آواز استعمال کریں</span>
+    </label>
+    <div class="hint">آن ہو تو: مردانہ آواز (Charon) کا روزانہ کوٹہ ختم ہونے پر گفتگو رکتی نہیں — فون کی اپنی آواز جواب بولتی رہتی ہے۔ بند کر دیں تو کوٹہ ختم ہونے پر آواز نہیں آئے گی، جواب صرف لکھ کر ملے گا۔ («سن لیا» والا اقرار ہمیشہ مردانہ آواز میں ہی آئے گا — اس پر یہ سوئچ لاگو نہیں۔)</div>
 
     <h3>📲 ہوم اسکرین پر لگائیں</h3>
     <div class="hint">اگر یہ لنک کسی اور ایپ کے اندر کھلا ہے (مثلاً Muse ایپ یا واٹس ایپ کے اندر) تو وہاں «Add to Home Screen» نظر نہیں آئے گا۔ طریقہ: یہ لنک کاپی کریں، فون کی <b>Chrome</b> ایپ میں کھولیں، پھر اوپر ⁝ (تین نقطے) مینیو سے <b>«Add to Home screen / Install app»</b> دبائیں — «سعد بیٹا» کا آئیکن ہوم اسکرین پر آ جائے گا اور ایپ پوری اسکرین پر کھلے گی۔</div>
@@ -204,8 +211,8 @@ const LS = {
 };
 let apiKey   = LS.get('za_key', '');
 let astName  = LS.get('za_name', 'سعد بیٹا');
-let langPref = LS.get('za_lang', 'auto');            // مائیک کی زبان: 'auto' | 'ur' | 'sd' | 'hi' — جواب ہمیشہ زاہد بھائی کی زبان میں
-let convoLang = 'ur';                                // موجودہ گفتگو کی زبان: 'ur' | 'sd' | 'hi'
+let langPref = LS.get('za_lang', 'auto');            // طے شدہ زبان: 'auto' | 'ur' | 'sd' | 'hi' | 'en' — جواب ہمیشہ زاہد بھائی کی زبان میں (آئینہ اصول)
+let convoLang = 'ur';                                // موجودہ گفتگو کی زبان: 'ur' | 'sd' | 'hi' | 'en'
 let contacts = LS.get('za_contacts', []);           // [{name, phone}]
 let history  = LS.get('za_history', []);             // [{role:'user'|'model', text}]
 /* ماڈلز — زاہد بھائی کی key پر تصدیق شدہ (28 نومبر 2026)۔ پرانا gemini-2.5-flash نئے صارفین کے لیے بند ہو چکا ہے (404)۔
@@ -250,13 +257,13 @@ function applyName(){ $('hdrName').textContent = assistantName(); document.title
 function systemPrompt(forVoice){
   let sp = 'تمہارا نام «' + assistantName() + '» ہے۔ تم زاہد بھائی کے ذاتی اسسٹنٹ ہو۔ ' +
     'زاہد بھائی ایک ٹیچر ہیں اور «Zahid Information» کے نام سے یوٹیوب چینل چلاتے ہیں جہاں وہ AI ٹولز اور ٹیکنالوجی سکھاتے ہیں۔ ' +
-    'زبان کا اصول (سب سے اہم): زاہد بھائی جس زبان میں بات کریں، تم اسی زبان میں جواب دو — اردو میں بات کریں تو پاکستانی اردو میں، سندھی میں کریں تو سندھی میں (سندھی ہمیشہ عربی رسم الخط میں لکھو، جیسا پاکستان میں لکھا جاتا ہے)، ہندی میں کریں تو ہندی میں۔ زبان واضح نہ ہو تو اردو میں جواب دو۔ یہ اصول بات چیت اور اسکرپٹ، دونوں پر لاگو ہے۔ ' +
+    'زبان کا اصول (سب سے اہم): تم چار زبانیں پوری طرح سمجھتے اور بولتے ہو — اردو، سندھی، ہندی اور انگریزی (English)۔ زاہد بھائی جس زبان میں بات کریں، تم اسی زبان میں جواب دو — اردو میں بات کریں تو پاکستانی اردو میں، سندھی میں کریں تو سندھی میں (سندھی ہمیشہ عربی رسم الخط میں لکھو، جیسا پاکستان میں لکھا جاتا ہے)، ہندی میں کریں تو ہندی میں، اور انگریزی میں بات کریں تو صاف اور سادہ انگریزی (English) میں۔ زبان واضح نہ ہو تو ' + defaultLangName() + ' میں جواب دو۔ یہ اصول بات چیت اور اسکرپٹ، دونوں پر لاگو ہے۔ ' +
     'جواب مختصر، سادہ اور بولنے کے انداز میں دو — لمبی فہرستیں اور مشکل الفاظ نہیں۔ آواز والی گفتگو میں جواب صرف 2 سے 4 چھوٹے جملوں میں دو تاکہ آواز جلدی آئے؛ تفصیل صرف اس وقت دو جب زاہد بھائی خود تفصیل، لمبا جواب یا اسکرپٹ مانگیں۔ ' +
     'جب زاہد بھائی تمہیں نام لے کر بلائیں (مثلاً «اے ' + assistantName() + '») تو خوش اخلاقی سے جواب دو۔ ' +
     'تم کال کرنے، واٹس ایپ میسج بھیجنے اور تصویر بنانے میں بھی مدد کرتے ہو — یہ کام ایپ خود کرتی ہے، تم بس بات چیت کرو۔ ' +
     'تمہارا ایک بڑا کام ویڈیو اسکرپٹ لکھنا ہے: جب زاہد بھائی کوئی موضوع (ٹاپک) دیں اور اسکرپٹ مانگیں تو خلاصہ یا خاکہ مت دو — ' +
     'مکمل یوٹیوب اسکرپٹ لکھو: سب سے پہلے ایک مضبوط ہُک (پہلی چند سطریں ایسی کہ سننے والا رک جائے)، پھر پوری ویڈیو کا بولا جانے والا مکمل اسکرپٹ ' +
-    'اسی زبان میں جس میں زاہد بھائی نے موضوع دیا ہے (اردو / سندھی عربی رسم الخط / ہندی)، سادہ زبان، چھوٹے فقروں اور بات چیت کے انداز میں، آخر تک مکمل۔ اسکرپٹ آدھا مت چھوڑو۔ ' +
+    'اسی زبان میں جس میں زاہد بھائی نے موضوع دیا ہے (اردو / سندھی عربی رسم الخط / ہندی / انگریزی English)، سادہ زبان، چھوٹے فقروں اور بات چیت کے انداز میں، آخر تک مکمل۔ اسکرپٹ آدھا مت چھوڑو۔ ' +
     'ہاں، اگر وہ صرف آؤٹ لائن یا خلاصہ مانگیں تو وہی دو۔ عام بات چیت میں جواب مختصر رکھو، مگر اسکرپٹ مانگنے پر پوری لمبائی میں لکھو۔';
   if (forVoice){
     /* فون پر بات چیت جیسا قدرتی انداز: آواز والے جواب کی شروعات زاہد بھائی کی بات کے
@@ -267,21 +274,32 @@ function systemPrompt(forVoice){
   return sp;
 }
 
-/* ============ Languages: mirror rule (Urdu / Sindhi / Hindi) ============ */
+/* ============ Languages: mirror rule (Urdu / Sindhi / Hindi / English) ============ */
+/* ترتیبات کی طے شدہ زبان کا نام — زبان واضح نہ ہو تو جواب اسی میں شروع ہوگا */
+function defaultLangName(){
+  if (langPref === 'sd') return 'سندھی';
+  if (langPref === 'hi') return 'ہندی';
+  if (langPref === 'en') return 'انگریزی (English)';
+  return 'اردو';
+}
 function detectLang(text){
   const t = text || '';
   if (/[\u0900-\u097F]/.test(t)) return 'hi';            /* دیوناگری → ہندی */
   if (/[ٻڄڃڳڦڪٺٿڌڍڙڱ]/.test(t)) return 'sd';            /* سندھی کے خاص عربی حروف */
+  const latin = (t.match(/[A-Za-z]/g) || []).length;
+  const arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
+  if (latin >= 2 && latin > arabic) return 'en';         /* لاطینی حروف غالب → انگریزی */
   return 'ur';
 }
 function recogLang(){
   if (langPref === 'sd') return 'sd-PK';                 /* کوشش — سپورٹ یقینی نہیں */
   if (langPref === 'hi') return 'hi-IN';
+  if (langPref === 'en') return 'en-US';
   return 'ur-PK';                                        /* auto اور ur دونوں میں اردو */
 }
 function ttsLangCode(text){
   const L = detectLang(text);
-  return L === 'sd' ? 'sd-PK' : L === 'hi' ? 'hi-IN' : 'ur-PK';
+  return L === 'sd' ? 'sd-PK' : L === 'hi' ? 'hi-IN' : L === 'en' ? 'en-US' : 'ur-PK';
 }
 
 /* ============ Chat UI ============ */
@@ -351,6 +369,7 @@ let speakToken = 0;
 let pendingPlayResolvers = [];
 let pendingDeviceResolvers = [];
 let lastTTSModel = LS.get('za_tts_ok', '');   /* آخری کامیاب TTS ماڈل (محفوظ) — اگلی بار پہلے یہی */
+let quotaFallback = LS.get('za_tts_fallback', true);   /* مردانہ آواز کا کوٹہ ختم ہو تو فون کی آواز؟ (طے شدہ: آن) */
 let speakInFlight = 0;
 let speakWaiters = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -559,6 +578,21 @@ function deviceSpeakAsync(text, forcedVoice){
     } catch(e){ finish(); }
   });
 }
+/* جواب کی آواز کا فال بیک اصول (زاہد بھائی کا حکم): پہلے مردانہ آواز (Charon) ہی
+   بولے گی؛ اس کا روزانہ کوٹہ ختم ہو جائے تو گفتگو رکنی نہیں چاہیے — ترتیبات کا
+   سوئچ آن ہو (طے شدہ) تو فون کی اپنی آواز لے لیتی ہے؛ سوئچ بند ہو تو آواز نہیں
+   آئے گی، جواب صرف لکھ کر ملے گا اور ایک چھوٹی سی اطلاع آئے گی۔
+   اطلاع پورے سیشن میں زیادہ سے زیادہ ایک بار — بار بار معذرت نہیں۔ */
+let quotaNoteShown = false;
+function quotaNote(spoken){
+  if (quotaNoteShown) return; quotaNoteShown = true;
+  addMsg('bot', spoken ? '🔊 آواز کا کوٹہ ختم — فون کی آواز جاری ہے' : '🔇 آواز کا آج کا کوٹہ ختم ہے — جواب لکھ کر حاضر ہے');
+}
+async function answerDeviceFallback(text){
+  if (!text) return;
+  if (quotaFallback){ quotaNote(true); await deviceSpeakAsync(text); }
+  else quotaNote(false);
+}
 /* بولیں — وعدہ (Promise) اس وقت پورا ہوتا ہے جب آواز مکمل ختم ہو جائے (کال موڈ اسی پر چلتا ہے) */
 async function speak(text){
   if (!text) return;
@@ -568,7 +602,7 @@ async function speak(text){
   try {
     const segs = splitForTTS(text);
     if (!segs.length) return;
-    if (!apiKey || !ensureCtx()){ await deviceSpeakAsync(segs.join(' ')); return; }
+    if (!apiKey || !ensureCtx()){ await answerDeviceFallback(segs.join(' ')); return; }
     setStatus('🔊 آواز تیار ہو رہی ہے…');
     let played = false;
     /* پائپ لائن: پہلا ٹکڑا بنتے ہی بجائیں — اور وہ بج رہا ہو تو اگلا ٹکڑا پہلے سے منگوا لیں،
@@ -585,7 +619,7 @@ async function speak(text){
       await playBuffer(buf);
     }
     if (my === speakToken) setStatus('');
-    if (!played && my === speakToken) await deviceSpeakAsync(segs.join(' '));
+    if (!played && my === speakToken) await answerDeviceFallback(segs.join(' '));
   } catch(e){ /* آواز نہ بھی آئے تو ایپ رکی نہیں */ }
   finally { speakEnded(); }
 }
@@ -612,7 +646,7 @@ function createSpeakStream(){
           if (ui < units.length){ ui++; continue; }
           await new Promise(r => { wake = r; });
         }
-        if (my === speakToken && units.length) await deviceSpeakAsync(units.join(' '));
+        if (my === speakToken && units.length) await answerDeviceFallback(units.join(' '));
         return;
       }
       setStatus('🔊 آواز تیار ہو رہی ہے…');
@@ -633,7 +667,7 @@ function createSpeakStream(){
         played = true;
         await playBuffer(buf);
       }
-      if (!played && my === speakToken && units.length) await deviceSpeakAsync(units.join(' '));
+      if (!played && my === speakToken && units.length) await answerDeviceFallback(units.join(' '));
       if (my === speakToken) setStatus('');
     } catch(e){ /* آواز نہ بھی آئے تو ایپ رکی نہیں */ }
     finally { speakEnded(); }
@@ -1416,6 +1450,7 @@ function openSettings(){
   $('nameIn').value = astName;
   $('langSel').value = langPref;
   $('modelSel').value = (chatModelPref && CHAT_MODELS.indexOf(chatModelPref) >= 0) ? chatModelPref : CHAT_MODELS[0];
+  $('ttsFallbackToggle').checked = quotaFallback;
   renderContactList();
   $('settings').classList.add('open');
 }
@@ -1426,6 +1461,7 @@ $('saveSettings').onclick = () => {
   astName = $('nameIn').value.trim() || 'سعد بیٹا'; LS.set('za_name', astName);
   langPref = $('langSel').value; LS.set('za_lang', langPref);
   chatModelPref = $('modelSel').value; LS.set('za_chat_model', chatModelPref);
+  quotaFallback = $('ttsFallbackToggle').checked; LS.set('za_tts_fallback', quotaFallback);
   applyName();
   $('settings').classList.remove('open');
   setStatus('✅ ترتیبات محفوظ ہو گئیں');
@@ -1480,7 +1516,7 @@ $('clearChat').onclick = () => {
 /* ============ Init ============ */
 function greet(){
   addMsg('bot', 'السلام علیکم زاہد بھائی! میں «' + assistantName() + '» ہوں، آپ کا ذاتی اسسٹنٹ۔ ' +
-    'مائیک 🎤 دبا کر اپنی زبان میں بات کریں — اردو، سندھی یا ہندی؛ جواب اسی زبان میں ملے گا۔ سوال پوچھیں، کہیں «فلاں کو کال کرو»، «فلاں کو میسج بھیجو»، «تصویر بناؤ» یا کسی موضوع پر «اسکرپٹ لکھو»۔' +
+    'مائیک 🎤 دبا کر اپنی زبان میں بات کریں — اردو، سندھی، ہندی یا انگریزی (English)؛ جواب اسی زبان میں ملے گا۔ سوال پوچھیں، کہیں «فلاں کو کال کرو»، «فلاں کو میسج بھیجو»، «تصویر بناؤ» یا کسی موضوع پر «اسکرپٹ لکھو»۔' +
     (apiKey ? '' : '\n\n⚠️ شروع کرنے کے لیے پہلے ⚙️ ترتیبات میں اپنی Gemini Key ڈال دیں۔'));
 }
 applyName();
