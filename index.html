@@ -228,6 +228,18 @@ function ttsChain(){
   const first = sticky || TTS_MODELS[0];
   return [first].concat(TTS_MODELS.filter(m => m !== first));
 }
+/* آواز والی باریوں کی چین: رفتار کے لیے سب سے ہلکا (Lite) ماڈل پہلے —
+   سوائے اس کے کہ زاہد بھائی نے ترتیبات میں خود کوئی ماڈل منتخب کیا ہو
+   (وہ انتخاب سب سے پہلے عزت پائے گا)، اس کے بعد آخری کامیاب ماڈل (sticky)، پھر باقی۔ */
+function voiceChatChain(){
+  const chain = [];
+  const pref = (chatModelPref && CHAT_MODELS.indexOf(chatModelPref) >= 0) ? chatModelPref : '';
+  if (pref) chain.push(pref);
+  if (chain.indexOf('gemini-3.1-flash-lite') < 0) chain.push('gemini-3.1-flash-lite');
+  const sticky = (lastChatOk && CHAT_MODELS.indexOf(lastChatOk) >= 0) ? lastChatOk : '';
+  if (sticky && chain.indexOf(sticky) < 0) chain.push(sticky);
+  return chain.concat(CHAT_MODELS.filter(m => chain.indexOf(m) < 0));
+}
 
 const $ = id => document.getElementById(id);
 const chatEl = $('chat'), statusEl = $('status');
@@ -235,8 +247,8 @@ function setStatus(t){ statusEl.textContent = t || ''; }
 function assistantName(){ return (astName || 'رفیق').trim() || 'رفیق'; }
 function applyName(){ $('hdrName').textContent = assistantName(); document.title = assistantName() + ' — زاہد کا ذاتی اسسٹنٹ'; }
 
-function systemPrompt(){
-  return 'تمہارا نام «' + assistantName() + '» ہے۔ تم زاہد بھائی کے ذاتی اسسٹنٹ ہو۔ ' +
+function systemPrompt(forVoice){
+  let sp = 'تمہارا نام «' + assistantName() + '» ہے۔ تم زاہد بھائی کے ذاتی اسسٹنٹ ہو۔ ' +
     'زاہد بھائی ایک ٹیچر ہیں اور «Zahid Information» کے نام سے یوٹیوب چینل چلاتے ہیں جہاں وہ AI ٹولز اور ٹیکنالوجی سکھاتے ہیں۔ ' +
     'زبان کا اصول (سب سے اہم): زاہد بھائی جس زبان میں بات کریں، تم اسی زبان میں جواب دو — اردو میں بات کریں تو پاکستانی اردو میں، سندھی میں کریں تو سندھی میں (سندھی ہمیشہ عربی رسم الخط میں لکھو، جیسا پاکستان میں لکھا جاتا ہے)، ہندی میں کریں تو ہندی میں۔ زبان واضح نہ ہو تو اردو میں جواب دو۔ یہ اصول بات چیت اور اسکرپٹ، دونوں پر لاگو ہے۔ ' +
     'جواب مختصر، سادہ اور بولنے کے انداز میں دو — لمبی فہرستیں اور مشکل الفاظ نہیں۔ آواز والی گفتگو میں جواب صرف 2 سے 4 چھوٹے جملوں میں دو تاکہ آواز جلدی آئے؛ تفصیل صرف اس وقت دو جب زاہد بھائی خود تفصیل، لمبا جواب یا اسکرپٹ مانگیں۔ ' +
@@ -246,6 +258,13 @@ function systemPrompt(){
     'مکمل یوٹیوب اسکرپٹ لکھو: سب سے پہلے ایک مضبوط ہُک (پہلی چند سطریں ایسی کہ سننے والا رک جائے)، پھر پوری ویڈیو کا بولا جانے والا مکمل اسکرپٹ ' +
     'اسی زبان میں جس میں زاہد بھائی نے موضوع دیا ہے (اردو / سندھی عربی رسم الخط / ہندی)، سادہ زبان، چھوٹے فقروں اور بات چیت کے انداز میں، آخر تک مکمل۔ اسکرپٹ آدھا مت چھوڑو۔ ' +
     'ہاں، اگر وہ صرف آؤٹ لائن یا خلاصہ مانگیں تو وہی دو۔ عام بات چیت میں جواب مختصر رکھو، مگر اسکرپٹ مانگنے پر پوری لمبائی میں لکھو۔';
+  if (forVoice){
+    /* فون پر بات چیت جیسا قدرتی انداز: آواز والے جواب کی شروعات زاہد بھائی کی بات کے
+       ایک بہت مختصر دہراؤ سے — پھر فوراً اصل جواب۔ صرف ایک مختصر شق، تاکہ پہلے جملے
+       کی آواز سست نہ ہو۔ (اسکرپٹ/لمبے لکھے جواب اس سے مستثنیٰ ہیں — وہ اوپر بیان ہو چکے۔) */
+    sp += ' آواز والی گفتگو کا خاص انداز: جواب کی شروعات ہمیشہ زاہد بھائی کی بات کے ایک بہت مختصر دہراؤ سے کرو — جیسے «آپ نے موسم کا پوچھا — آج کراچی میں…» یا «آپ نے یہ بات پوچھی — اس کا جواب یہ ہے…» — اور پھر فوراً اصل جواب دو۔ یہ دہراؤ صرف چند الفاظ کی ایک مختصر شق ہو؛ اس سے جواب نہ لمبا ہو نہ دیر لگے۔';
+  }
+  return sp;
 }
 
 /* ============ Languages: mirror rule (Urdu / Sindhi / Hindi) ============ */
@@ -266,6 +285,24 @@ function ttsLangCode(text){
 }
 
 /* ============ Chat UI ============ */
+function makeCopyBtn(text){
+  const cp = document.createElement('button');
+  cp.className = 'copy-btn'; cp.textContent = '📋 کاپی';
+  cp.onclick = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch(e){
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        ok = document.execCommand('copy'); ta.remove();
+      } catch(e2){}
+    }
+    cp.textContent = ok ? '✅ کاپی ہو گیا' : 'کاپی نہیں ہوا';
+    setTimeout(() => { cp.textContent = '📋 کاپی'; }, 2000);
+  };
+  return cp;
+}
 function addMsg(role, text, opts){
   opts = opts || {};
   const d = document.createElement('div');
@@ -273,24 +310,9 @@ function addMsg(role, text, opts){
   if (role !== 'user'){
     const w = document.createElement('div'); w.className = 'who'; w.textContent = assistantName(); d.appendChild(w);
   }
-  const t = document.createElement('div'); t.textContent = text || ''; d.appendChild(t);
+  const t = document.createElement('div'); t.className = 'txt'; t.textContent = text || ''; d.appendChild(t);
   if (role !== 'user' && text){
-    const cp = document.createElement('button');
-    cp.className = 'copy-btn'; cp.textContent = '📋 کاپی';
-    cp.onclick = async () => {
-      let ok = false;
-      try { await navigator.clipboard.writeText(text); ok = true; } catch(e){
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta); ta.select();
-          ok = document.execCommand('copy'); ta.remove();
-        } catch(e2){}
-      }
-      cp.textContent = ok ? '✅ کاپی ہو گیا' : 'کاپی نہیں ہوا';
-      setTimeout(() => { cp.textContent = '📋 کاپی'; }, 2000);
-    };
-    d.appendChild(cp);
+    d.appendChild(makeCopyBtn(text));
   }
   if (opts.img){
     const im = document.createElement('img'); im.alt = 'تصویر'; im.src = opts.img; d.appendChild(im);
@@ -417,7 +439,9 @@ function splitForTTS(text){
   });
   return out.filter(s => s && s.trim());
 }
-async function fetchTTSBuf(segText){
+/* خام TTS آڈیو (base64 PCM + ریٹ) — کامیابی پر {b64, rate}، ورنہ null۔
+   کامیاب ماڈل sticky یاد رہتا ہے۔ */
+async function fetchTTSRaw(segText){
   for (const model of ttsChain()){
     try {
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
@@ -438,13 +462,84 @@ async function fetchTTSBuf(segText){
       let rate = 24000;
       const m = (part.inlineData.mimeType || '').match(/rate=(\d+)/);
       if (m) rate = parseInt(m[1], 10) || 24000;
-      const buf = pcmToFadedBuffer(part.inlineData.data, rate);
-      if (buf){ lastTTSModel = model; LS.set('za_tts_ok', model); return buf; }
+      lastTTSModel = model; LS.set('za_tts_ok', model);
+      scheduleAckCache();   /* جواب کی آواز چل گئی — اب پسِ پردہ اقرار والی آوازیں بھی Charon میں بنا کر رکھ لیں */
+      return { b64: part.inlineData.data, rate };
     } catch(e){ /* یہ ماڈل نہیں چلا — اگلا آزمائیں */ }
   }
   return null;
 }
-function deviceSpeakAsync(text){
+async function fetchTTSBuf(segText){
+  const raw = await fetchTTSRaw(segText);
+  if (!raw) return null;
+  return pcmToFadedBuffer(raw.b64, raw.rate);
+}
+
+/* ============ اقرار (ack) کی آوازیں — صرف ایک ہی آواز: Charon (مردانہ) ============
+   مسئلہ: فوری اقرار («جی، سن لیا») فون کی اپنی آواز سے آتا تھا جو زنانہ ہے،
+   جبکہ جواب Charon (مردانہ) میں — دو آوازیں سنائی دیتی تھیں۔
+   حل: تینوں اقرار سطریں ایک بار Gemini TTS (Charon) سے بنا کر localStorage
+   (za_ack_cache) میں محفوظ — پھر ہر بار کیش سے فوراً، اسی ایک آواز میں۔
+   کیش بنانا پسِ پردہ ہوتا ہے (پہلی کامیاب جواب-آواز کے بعد)، کسی چیز کو روکتا نہیں؛
+   کوٹہ/ناکامی ہو تو اگلی باری پر پھر کوشش ہوگی۔ */
+let ackCache = LS.get('za_ack_cache', null);   /* { 'جی، سن لیا': {b64, rate}, … } */
+let ackGenRunning = false, ackGenScheduled = false;
+function ackCacheComplete(){
+  return !!(ackCache && ACK_LINES.every(l => ackCache[l] && ackCache[l].b64));
+}
+function scheduleAckCache(){
+  if (!apiKey || ackGenRunning || ackGenScheduled || ackCacheComplete()) return;
+  ackGenScheduled = true;
+  setTimeout(() => { ackGenScheduled = false; ensureAckCache(); }, 1200);
+}
+async function ensureAckCache(){
+  if (!apiKey || ackGenRunning || ackCacheComplete()) return;
+  ackGenRunning = true;
+  try {
+    if (!ackCache) ackCache = {};
+    for (const line of ACK_LINES){
+      if (ackCache[line] && ackCache[line].b64) continue;
+      const raw = await fetchTTSRaw(line);
+      if (raw){ ackCache[line] = raw; LS.set('za_ack_cache', ackCache); }
+    }
+  } catch(e){ /* ناکام ہو تو اگلی کامیاب آواز کے بعد پھر کوشش ہوگی */ }
+  finally { ackGenRunning = false; }
+}
+/* کیش شدہ اقرار کلپ بجائیں — آواز کی گنتی (speakInFlight) میں شامل،
+   تاکہ کال موڈ کا waitSpeechIdle اسے بھی سنا ہوا مانے */
+async function playAckClip(clip){
+  const buf = pcmToFadedBuffer(clip.b64, clip.rate || 24000);
+  if (!buf) return;
+  speakStarted();
+  try { await playBuffer(buf); } catch(e){}
+  finally { speakEnded(); }
+}
+/* ڈیوائس آواز چننا — اصول: پوری گفتگو ایک ہی (مردانہ) آواز میں۔
+   زبان سے ملتی آوازوں میں پہلے وہ جس کے نام/لیبل سے مردانہ ہونا پہچانا جائے۔
+   maleOnly ہو (اقرار کے لیے) تو پہچانی ہوئی مردانہ آواز نہ ملے تو null —
+   زنانہ آواز سے اقرار بولنے سے بہتر ہے اقرار صرف اسکرین پر نظر آئے۔
+   عام فال بیک (پورا جواب) میں مردانہ نہ پہچانی جائے تو زبان کی طے شدہ آواز چلے گی۔ */
+function voiceLooksMale(name){
+  const n = ' ' + (name || '').toLowerCase() + ' ';
+  if (/female|woman|نسوانی|زنانہ/.test(n)) return false;
+  return /male|مردانہ|\bman\b|david|george|ryan|christopher|\bguy\b|daniel|james|william|thomas|ahmed|bilal|usman|salman|hassan|\bali\b|umar|hamza/.test(n);
+}
+function pickDeviceVoice(text, maleOnly){
+  try {
+    if (!('speechSynthesis' in window)) return null;
+    const lang = ttsLangCode(text).toLowerCase();
+    const prefix = lang.slice(0, 2);
+    const all = speechSynthesis.getVoices() || [];
+    let pool = all.filter(v => v.lang && v.lang.toLowerCase().replace(/_/g, '-') === lang);
+    if (!pool.length) pool = all.filter(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
+    const male = pool.find(v => voiceLooksMale(v.name)) ||
+                 all.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix) && voiceLooksMale(v.name));
+    if (male) return male;
+    if (maleOnly) return null;
+    return pool[0] || null;
+  } catch(e){ return null; }
+}
+function deviceSpeakAsync(text, forcedVoice){
   return new Promise(res => {
     let done = false;
     const finish = () => {
@@ -456,9 +551,8 @@ function deviceSpeakAsync(text){
     try {
       const u = new SpeechSynthesisUtterance((text || '').slice(0, 600));
       u.lang = ttsLangCode(text); u.rate = 1.0;
-      const prefix = u.lang.slice(0, 2);
-      const vs = speechSynthesis.getVoices().filter(x => x.lang && x.lang.toLowerCase().startsWith(prefix));
-      if (vs.length) u.voice = vs[0];
+      const v = forcedVoice || pickDeviceVoice(text, false);
+      if (v) u.voice = v;
       u.onend = finish; u.onerror = finish;
       speechSynthesis.speak(u);
       setTimeout(finish, Math.max(4000, (text || '').length * 200));
@@ -494,6 +588,62 @@ async function speak(text){
     if (!played && my === speakToken) await deviceSpeakAsync(segs.join(' '));
   } catch(e){ /* آواز نہ بھی آئے تو ایپ رکی نہیں */ }
   finally { speakEnded(); }
+}
+
+/* ============ اسٹریمنگ آواز (Streaming speak) ============
+   آواز والی باری میں جواب اسٹریم ہو کر آتا ہے: مکمل جملے بنتے ہی یہاں push ہوتے ہیں
+   اور آواز اسی ترتیب سے بجتی جاتی ہے — پہلا جملہ بولا جا رہا ہوتا ہے جبکہ باقی
+   جواب ابھی بن رہا ہوتا ہے۔ اندرونی پائپ لائن speak() والی ہی ہے (پہلا ٹکڑا بنتے
+   ہی بجانا + اگلا ٹکڑا پہلے سے منگوانا + ہر ٹکڑے پر فیڈ علاج)۔
+   واپسی: { push(seg), finish(), abort(), promise } — promise آواز ختم ہونے پر پورا ہوتا ہے۔ */
+function createSpeakStream(){
+  stopSpeaking();
+  const my = speakToken;
+  speakStarted();
+  const units = [];
+  let producerDone = false, wake = null;
+  const notify = () => { if (wake){ const w = wake; wake = null; w(); } };
+  const promise = (async () => {
+    let played = false, ui = 0, fetched = null;
+    try {
+      if (!apiKey || !ensureCtx()){
+        /* WebAudio/Key نہ ہو تو سارے ٹکڑے جمع کر کے آخر میں ڈیوائس آواز سے بولیں */
+        while (!producerDone || ui < units.length){
+          if (ui < units.length){ ui++; continue; }
+          await new Promise(r => { wake = r; });
+        }
+        if (my === speakToken && units.length) await deviceSpeakAsync(units.join(' '));
+        return;
+      }
+      setStatus('🔊 آواز تیار ہو رہی ہے…');
+      while (true){
+        if (my !== speakToken) break;
+        if (ui >= units.length){
+          if (producerDone) break;
+          await new Promise(r => { wake = r; });
+          continue;
+        }
+        const seg = units[ui++];
+        if (!fetched) fetched = fetchTTSBuf(seg);
+        const buf = await fetched; fetched = null;
+        if (ui < units.length) fetched = fetchTTSBuf(units[ui]);
+        if (my !== speakToken) break;
+        if (!buf) continue;
+        setStatus('');
+        played = true;
+        await playBuffer(buf);
+      }
+      if (!played && my === speakToken && units.length) await deviceSpeakAsync(units.join(' '));
+      if (my === speakToken) setStatus('');
+    } catch(e){ /* آواز نہ بھی آئے تو ایپ رکی نہیں */ }
+    finally { speakEnded(); }
+  })();
+  return {
+    push(seg){ if (seg && seg.trim()){ units.push(seg); notify(); } },
+    finish(){ producerDone = true; notify(); },
+    abort(){ producerDone = true; stopSpeaking(); notify(); },
+    promise
+  };
 }
 
 /* ============ Contacts & Actions ============ */
@@ -795,7 +945,151 @@ function generateImage(prompt){
 }
 
 /* ============ Gemini chat ============ */
-async function askGemini(userText, image){
+/* اسٹریم آتے متن میں شق (clause) کی حد تلاش کریں — حد کے اندر آخری «،/,/؛/;» یا خالی جگہ */
+function findClauseCut(s, limit){
+  const seg = s.slice(0, limit);
+  const idx = Math.max(seg.lastIndexOf('،'), seg.lastIndexOf(','), seg.lastIndexOf('؛'), seg.lastIndexOf(';'), seg.lastIndexOf(' '));
+  return idx > 20 ? idx + 1 : -1;
+}
+/* آتے ہوئے متن سے مکمل جملے نکالیں۔ وقفہ (۔.!?؟) تبھی حد ہے جب اس کے بعد خالی جگہ/سطر ہو —
+   اس سے «3.5» جیسے اعداد نہیں ٹوٹتے۔ آخر کا نامکمل حصہ rest میں واپس جاتا ہے؛
+   اگر rest بغیر وقفے کے لمبا ہو جائے (220+) تو شق کی حد پر کاٹ کر آواز جاری رکھیں۔ */
+function extractStreamSentences(buf){
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < buf.length - 1; i++){
+    const ch = buf[i];
+    if (ch === '\n' || ('۔.!?؟'.indexOf(ch) >= 0 && /\s/.test(buf[i + 1]))){
+      const s = buf.slice(start, i + 1).trim();
+      if (s) out.push(s);
+      start = i + 1;
+    }
+  }
+  let rest = buf.slice(start);
+  while (rest.trim().length > 220){
+    const cut = findClauseCut(rest, 220);
+    if (cut <= 0) break;
+    const s = rest.slice(0, cut).trim();
+    if (s) out.push(s);
+    rest = rest.slice(cut);
+  }
+  return { sentences: out, rest };
+}
+
+/* آواز والی باری کا اسٹریمنگ راستہ (streamGenerateContent?alt=sse):
+   جواب لفظ بہ لفظ آتا ہے؛ مکمل جملہ بنتے ہی آواز کی قطار میں — پہلا جملہ بولا جا رہا
+   ہوتا ہے جبکہ باقی جواب ابھی بن رہا ہوتا ہے۔ پہلا ٹکڑا صرف پہلا جملہ، اور وہ 90
+   حروف سے لمبا ہو تو شق کی حد پر کٹا ہوا — تاکہ پہلی آواز سب سے جلد آئے۔
+   آواز کی چین: ترتیبات کا منتخب ماڈل پہلے، ورنہ Lite سب سے پہلے (voiceChatChain)۔
+   کوئی بھی خرابی (شروع میں یا بیچ میں) ہو تو صفائی کر کے اگلا ماڈل، اور سب ناکام
+   ہوں تو false — کالر پرانے غیر-اسٹریمنگ راستے سے پورا جواب لے آئے گا، جواب ضائع نہیں ہوگا۔ */
+async function askGeminiStream(contents, maxTok){
+  let liveEl = null, liveText = null, speaker = null;
+  let fedChars = 0, firstSeg = true;
+  function ensureLive(){
+    if (!liveEl){
+      liveEl = addMsg('bot', '');
+      liveText = liveEl.querySelector('.txt');
+    }
+  }
+  function pushSeg(s){
+    if (!speaker) speaker = createSpeakStream();
+    if (s.length <= 500) speaker.push(s);
+    else for (let i = 0; i < s.length; i += 500) speaker.push(s.slice(i, i + 500));
+    fedChars += s.length;
+  }
+  function feedSentence(raw){
+    let s = (raw || '').replace(/[*#_`>]/g, '').trim();
+    if (!s) return;
+    if (fedChars >= 500) return;   /* لمبا متن (مثلاً اسکرپٹ): آواز صرف شروع کی، باقی اسکرین پر */
+    if (firstSeg){
+      firstSeg = false;
+      if (s.length > 90){
+        const cut = findClauseCut(s, 90);
+        if (cut > 0){
+          pushSeg(s.slice(0, cut).trim());
+          s = s.slice(cut).trim();
+          if (!s) return;
+        }
+      }
+    }
+    pushSeg(s);
+  }
+  async function cleanup(){
+    if (speaker){ const sp = speaker; speaker = null; sp.abort(); await Promise.race([sp.promise, sleep(600)]); }
+    if (liveEl){ liveEl.remove(); liveEl = null; liveText = null; }
+  }
+  for (const model of voiceChatChain()){
+    let full = '', pending = '';
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt(true) }] },
+          contents: contents,
+          generationConfig: { maxOutputTokens: maxTok, temperature: 0.7 }
+        })
+      });
+      if (!res.ok || !res.body) throw new Error('stream HTTP ' + res.status);
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let sseBuf = '';
+      while (true){
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        sseBuf += dec.decode(chunk.value, { stream: true });
+        let nl;
+        while ((nl = sseBuf.indexOf('\n')) >= 0){
+          const line = sseBuf.slice(0, nl).trim();
+          sseBuf = sseBuf.slice(nl + 1);
+          if (line.indexOf('data:') !== 0) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          let obj = null;
+          try { obj = JSON.parse(payload); } catch(e){ continue; }
+          const parts = (obj.candidates && obj.candidates[0] && obj.candidates[0].content && obj.candidates[0].content.parts) || [];
+          const txt = parts.map(p => p.text || '').join('');
+          if (!txt) continue;
+          full += txt; pending += txt;
+          ensureLive();
+          if (liveText) liveText.textContent = full;
+          chatEl.scrollTop = chatEl.scrollHeight;
+          const ex = extractStreamSentences(pending);
+          pending = ex.rest;
+          ex.sentences.forEach(feedSentence);
+        }
+      }
+      const reply = full.trim();
+      if (!reply) throw new Error('خالی جواب (' + model + ')');
+      if (pending.trim()) feedSentence(pending);
+      lastChatOk = model; LS.set('za_chat_ok', model);
+      convoLang = detectLang(reply);
+      setStatus('');
+      pushHistory('model', reply);
+      ensureLive();
+      if (liveText) liveText.textContent = reply;
+      if (liveEl && reply) liveEl.appendChild(makeCopyBtn(reply));
+      chatEl.scrollTop = chatEl.scrollHeight;
+      if (speaker){
+        const sp = speaker; speaker = null;
+        sp.finish();
+        await sp.promise;
+      } else if (reply.length > 500){
+        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «کاپی» بٹن سے جہاں چاہیں لے جائیں۔');
+      } else {
+        await speak(reply);
+      }
+      return true;
+    } catch(e){
+      await cleanup();
+      fedChars = 0; firstSeg = true;
+    }
+  }
+  return false;
+}
+
+async function askGemini(userText, image, fromVoice){
   if (!apiKey){
     addMsg('bot', 'زاہد بھائی، پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں — ایک ہی بار ڈالنی ہے، پھر میں بات شروع کر دوں گا۔');
     openSettings();
@@ -809,6 +1103,11 @@ async function askGemini(userText, image){
   }
   const wantsWriting = /اسکرپٹ|سکرپٹ|لکھو|لکھ دو|لکھ دیں|لکھ کر|موضوع|ٹاپک|script/i.test(userText);
   const maxTok = wantsWriting ? 8192 : 800;
+  /* آواز والی باری (بغیر تصویر) پہلے اسٹریمنگ سے — ناکام ہو تو نیچے والا آزمودہ راستہ */
+  if (fromVoice && !image){
+    try { if (await askGeminiStream(contents, maxTok)) return; } catch(e){}
+    setStatus('🤔 سوچ رہا ہوں…');
+  }
   try {
     let reply = '', lastErr = null;
     for (const model of chatChain()){
@@ -817,7 +1116,7 @@ async function askGemini(userText, image){
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
-            system_instruction: { parts: [{ text: systemPrompt() }] },
+            system_instruction: { parts: [{ text: systemPrompt(!!fromVoice) }] },
             contents: contents,
             generationConfig: { maxOutputTokens: maxTok, temperature: 0.7 }
           })
@@ -855,17 +1154,28 @@ async function askGemini(userText, image){
 }
 
 /* ============ Send flow ============ */
-/* فوری اقرار: آواز سنتے ہی ڈیوائس کی اپنی آواز سے چھوٹی سی سطر («جی، سن لیا» وغیرہ) —
-   نیٹ ورک کا بالکل انتظار نہیں، تاکہ «سنا بھی یا نہیں» والی خاموشی ختم ہو۔
-   یہ فلر ہے: نہ چیٹ میں لکھا جاتا ہے، نہ بات چیت کی تاریخ میں شامل ہوتا ہے۔
-   ڈیوائس آواز دستیاب نہ ہو تو خاموشی سے آگے بڑھیں (اسٹیٹس والا اقرار پھر بھی نظر آئے گا)۔ */
+/* فوری اقرار: آواز سنتے ہی چھوٹی سی سطر («جی، سن لیا» وغیرہ) — نیٹ ورک کا بالکل
+   انتظار نہیں، تاکہ «سنا بھی یا نہیں» والی خاموشی ختم ہو۔
+   آواز کا اصول (ایک ہی آواز): اقرار بھی Charon (مردانہ) میں — کیش شدہ کلپ سے؛
+   کیش نہ ہو تو صرف پہچانی مردانہ ڈیوائس آواز، ورنہ بولا ہوا اقرار نہیں ہوگا
+   (زنانہ آواز ہرگز نہیں) — اسٹیٹس والا «✓ سن لیا» پھر بھی نظر آئے گا۔
+   یہ فلر ہے: نہ چیٹ میں لکھا جاتا ہے، نہ بات چیت کی تاریخ میں شامل ہوتا ہے۔ */
 const ACK_LINES = ['جی، سن لیا', 'ٹھیک ہے', 'جی زاہد بھائی'];
 let ackIdx = 0;
 async function instantAckWait(){
+  const line = ACK_LINES[ackIdx++ % ACK_LINES.length];
   try {
+    /* 1) کیش موجود ہو تو Charon کی اپنی آواز — فوراً، اور وہی ایک آواز جو جواب کی ہے */
+    const clip = ackCache && ackCache[line];
+    if (clip && clip.b64){
+      await Promise.race([playAckClip(clip), sleep(2600)]);
+      return;
+    }
+    /* 2) کیش ابھی نہیں بنا — صرف پہچانی ہوئی مردانہ ڈیوائس آواز سے اقرار ہوگا */
     if (!('speechSynthesis' in window)) return;
-    const line = ACK_LINES[ackIdx++ % ACK_LINES.length];
-    await Promise.race([deviceSpeakAsync(line), sleep(1600)]);
+    const mv = pickDeviceVoice(line, true);
+    if (!mv) return;   /* زنانہ آواز سے اقرار نہیں — «✓ سن لیا» والا اسٹیٹس پھر بھی نظر آ رہا ہے */
+    await Promise.race([deviceSpeakAsync(line, mv), sleep(1600)]);
     try { speechSynthesis.cancel(); } catch(e){}
   } catch(e){}
 }
@@ -883,7 +1193,7 @@ async function handleUserText(text, fromVoice){
     if (!t) t = 'اس تصویر کو دیکھ کر اردو میں سمجھاؤ — اس میں کیا ہے؟';
     convoLang = detectLang(t);
     pushHistory('user', t);
-    await askGemini(t, img);
+    await askGemini(t, img, fromVoice);
     return;
   }
   if (!t) return;
@@ -893,7 +1203,7 @@ async function handleUserText(text, fromVoice){
   if (fromVoice) await instantAckWait();
   if (await detectAction(t)) return;   /* actions record their own history lines */
   pushHistory('user', t);
-  await askGemini(t);
+  await askGemini(t, null, fromVoice);
 }
 
 /* ============ 📷 تصویر بھیجنا (گیلری سے) ============
@@ -999,6 +1309,7 @@ let callMode = false;
 let callRecog = null;
 let callListenResolve = null;
 let callForceUrdu = false;   /* زبان کی پہچان ناکام ہو تو اردو مائیک پر واپس */
+let callIdleStreak = 0;      /* لگاتار خاموش ری-اسٹارٹس — 3 کے بعد وقفہ لمبا (ٹون کم بجے) */
 
 function updateCallUI(){
   $('callBtn').style.display = callMode ? 'none' : 'block';
@@ -1019,9 +1330,13 @@ function callListenOnce(){
       resolve(v);
     };
     try { r.lang = callForceUrdu ? 'ur-PK' : recogLang(); } catch(e){}
-    r.interimResults = false; r.continuous = false; r.maxAlternatives = 1;
+    /* continuous = true: ایک ہی سیشن جتنی دیر چل سکے زندہ رہے — Chrome کا اسٹارٹ-ٹون
+       ہر ری-اسٹارٹ پر بجتا ہے اور صفحہ اسے بند نہیں کر سکتا، اس لیے خاموشی پر
+       سیشن بار بار توڑنا ہی کم کر دیا ہے؛ ٹون صرف اتنا کم ہو سکتا ہے، ختم نہیں۔ */
+    r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
     r.onresult = e => {
-      const t = ((e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '').trim();
+      const last = e.results[e.results.length - 1];
+      const t = ((last && last[0] && last[0].transcript) || '').trim();
       done(t ? { type: 'speech', text: t } : 'silence');
     };
     r.onerror = e => {
@@ -1042,11 +1357,15 @@ async function callLoop(){
     $('micBtn').classList.remove('listening');
     if (!callMode) break;
     if (res && res.type === 'speech'){
+      callIdleStreak = 0;
       setStatus('🤔 سوچ رہا ہوں…');
-      /* جواب/آواز کی خرابی چیٹ میں آ جاتی ہے — کال موڈ اس سے بند نہیں ہوتا */
+      /* جواب/آواز کی خرابی چیٹ میں آ جاتی ہے — کال موڈ اس سے بند نہیں ہوتا۔
+         گونج سے بچاؤ: handleUserText جواب کی آواز مکمل ہونے تک رکتا ہے، اس کے بعد
+         بھی کسی پسِ پردہ آواز کا انتظار + 300ms کا وقفہ — مائیک تبھی کھلتا ہے
+         جب آواز پوری طرح ختم ہو چکی ہو، تاکہ اسسٹنٹ اپنی آواز خود نہ سن لے۔ */
       try { await handleUserText(res.text, true); } catch(e){}
-      await sleep(200);
       await waitSpeechIdle();
+      await sleep(300);
     } else if (res === 'error:not-allowed'){
       /* واحد خودکار اختتام: مائیک کی اجازت ہی نہ ہو */
       endCallMode();
@@ -1054,9 +1373,12 @@ async function callLoop(){
       break;
     } else {
       /* خاموشی، خالی نتیجہ یا کوئی بھی عارضی خرابی — کال موڈ خود بند نہیں ہوگا؛
-         تھوڑا رک کر دوبارہ سننا شروع کریں (جب تک زاہد بھائی خود نہ کاٹیں) */
+         تھوڑا رک کر دوبارہ سننا شروع کریں (جب تک زاہد بھائی خود نہ کاٹیں)۔
+         لگاتار 3 خاموش ری-اسٹارٹس کے بعد وقفہ 2.5 سیکنڈ — ری-اسٹارٹ کم ہوں گے
+         تو Chrome کا اسٹارٹ-ٹون بھی کم بجے گا (کال پھر بھی خود نہیں کٹے گی)۔ */
+      callIdleStreak++;
       setStatus('📞 کال موڈ — 🎧 سن رہا ہوں… بولیں');
-      await sleep(600);
+      await sleep(callIdleStreak >= 3 ? 2500 : 600);
     }
   }
 }
