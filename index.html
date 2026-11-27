@@ -69,6 +69,7 @@
     flex:0 0 auto; width:48px; height:48px; border-radius:50%;
     background:#e8e8e8; color:#111111; border:1px solid #c9c9c9; font-size:21px; cursor:pointer;
   }
+  .round-btn.attached { background:#1fae54; color:#ffffff; border-color:#178a43; }
   #micBtn {
     display:block; margin: 12px auto 2px; width: 92px; height: 92px; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #9a82ff, #7c5cff 60%, #5a3fd6);
@@ -136,6 +137,8 @@
 <div id="composer">
   <div class="row">
     <input id="textIn" type="text" placeholder="یہاں لکھیں یا مائیک دبائیں…" autocomplete="off">
+    <button class="round-btn" id="attachBtn" title="تصویر بھیجیں — گیلری سے چنیں">＋</button>
+    <input type="file" id="fileIn" accept="image/*" hidden>
     <button class="round-btn" id="imgBtn" title="تصویر بنائیں">🖼️</button>
     <button class="round-btn" id="sendBtn" title="بھیجیں">➤</button>
   </div>
@@ -211,9 +214,19 @@ const CHAT_MODELS = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-l
 const TTS_MODELS  = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'];
 const TTS_VOICE  = 'Charon';
 let chatModelPref = LS.get('za_chat_model', '');
+let lastChatOk = LS.get('za_chat_ok', '');   /* آخری کامیاب چیٹ ماڈل — اگلی بار پہلے یہی آزمائیں (مردہ ماڈل پر وقت ضائع نہ ہو) */
 function chatChain(){
-  const pref = (chatModelPref && CHAT_MODELS.indexOf(chatModelPref) >= 0) ? chatModelPref : CHAT_MODELS[0];
-  return [pref].concat(CHAT_MODELS.filter(m => m !== pref));
+  const pref = (chatModelPref && CHAT_MODELS.indexOf(chatModelPref) >= 0) ? chatModelPref : '';
+  const sticky = (lastChatOk && CHAT_MODELS.indexOf(lastChatOk) >= 0) ? lastChatOk : '';
+  const chain = [];
+  if (sticky) chain.push(sticky);
+  if (pref && chain.indexOf(pref) < 0) chain.push(pref);
+  return chain.concat(CHAT_MODELS.filter(m => chain.indexOf(m) < 0));
+}
+function ttsChain(){
+  const sticky = (lastTTSModel && TTS_MODELS.indexOf(lastTTSModel) >= 0) ? lastTTSModel : '';
+  const first = sticky || TTS_MODELS[0];
+  return [first].concat(TTS_MODELS.filter(m => m !== first));
 }
 
 const $ = id => document.getElementById(id);
@@ -226,7 +239,7 @@ function systemPrompt(){
   return 'تمہارا نام «' + assistantName() + '» ہے۔ تم زاہد بھائی کے ذاتی اسسٹنٹ ہو۔ ' +
     'زاہد بھائی ایک ٹیچر ہیں اور «Zahid Information» کے نام سے یوٹیوب چینل چلاتے ہیں جہاں وہ AI ٹولز اور ٹیکنالوجی سکھاتے ہیں۔ ' +
     'زبان کا اصول (سب سے اہم): زاہد بھائی جس زبان میں بات کریں، تم اسی زبان میں جواب دو — اردو میں بات کریں تو پاکستانی اردو میں، سندھی میں کریں تو سندھی میں (سندھی ہمیشہ عربی رسم الخط میں لکھو، جیسا پاکستان میں لکھا جاتا ہے)، ہندی میں کریں تو ہندی میں۔ زبان واضح نہ ہو تو اردو میں جواب دو۔ یہ اصول بات چیت اور اسکرپٹ، دونوں پر لاگو ہے۔ ' +
-    'جواب مختصر، سادہ اور بولنے کے انداز میں دو — لمبی فہرستیں اور مشکل الفاظ نہیں۔ ' +
+    'جواب مختصر، سادہ اور بولنے کے انداز میں دو — لمبی فہرستیں اور مشکل الفاظ نہیں۔ آواز والی گفتگو میں جواب صرف 2 سے 4 چھوٹے جملوں میں دو تاکہ آواز جلدی آئے؛ تفصیل صرف اس وقت دو جب زاہد بھائی خود تفصیل، لمبا جواب یا اسکرپٹ مانگیں۔ ' +
     'جب زاہد بھائی تمہیں نام لے کر بلائیں (مثلاً «اے ' + assistantName() + '») تو خوش اخلاقی سے جواب دو۔ ' +
     'تم کال کرنے، واٹس ایپ میسج بھیجنے اور تصویر بنانے میں بھی مدد کرتے ہو — یہ کام ایپ خود کرتی ہے، تم بس بات چیت کرو۔ ' +
     'تمہارا ایک بڑا کام ویڈیو اسکرپٹ لکھنا ہے: جب زاہد بھائی کوئی موضوع (ٹاپک) دیں اور اسکرپٹ مانگیں تو خلاصہ یا خاکہ مت دو — ' +
@@ -315,7 +328,7 @@ let currentSrc = null;
 let speakToken = 0;
 let pendingPlayResolvers = [];
 let pendingDeviceResolvers = [];
-let lastTTSModel = '';
+let lastTTSModel = LS.get('za_tts_ok', '');   /* آخری کامیاب TTS ماڈل (محفوظ) — اگلی بار پہلے یہی */
 let speakInFlight = 0;
 let speakWaiters = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -387,8 +400,12 @@ function splitForTTS(text){
   const clean = (text || '').replace(/[*#_`>]/g, '').trim();
   if (!clean) return [];
   const parts = clean.match(/[^۔.!?؟\n]+[۔.!?؟\n]*/g) || [clean];
-  const segs = []; let cur = '';
-  parts.forEach(p => {
+  const segs = [];
+  /* رفتار: پہلا جملہ بالکل الگ ٹکڑا — اس کی آواز بنتے ہی بجنا شروع ہو جائے، باقی پیچھے قطار میں */
+  let restParts = parts;
+  if (parts.length > 1){ segs.push(parts[0].trim()); restParts = parts.slice(1); }
+  let cur = '';
+  restParts.forEach(p => {
     if (cur && (cur + p).length > 350){ segs.push(cur.trim()); cur = p; }
     else cur += p;
   });
@@ -401,7 +418,7 @@ function splitForTTS(text){
   return out.filter(s => s && s.trim());
 }
 async function fetchTTSBuf(segText){
-  for (const model of TTS_MODELS){
+  for (const model of ttsChain()){
     try {
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
         method: 'POST',
@@ -422,7 +439,7 @@ async function fetchTTSBuf(segText){
       const m = (part.inlineData.mimeType || '').match(/rate=(\d+)/);
       if (m) rate = parseInt(m[1], 10) || 24000;
       const buf = pcmToFadedBuffer(part.inlineData.data, rate);
-      if (buf){ lastTTSModel = model; return buf; }
+      if (buf){ lastTTSModel = model; LS.set('za_tts_ok', model); return buf; }
     } catch(e){ /* یہ ماڈل نہیں چلا — اگلا آزمائیں */ }
   }
   return null;
@@ -460,9 +477,13 @@ async function speak(text){
     if (!apiKey || !ensureCtx()){ await deviceSpeakAsync(segs.join(' ')); return; }
     setStatus('🔊 آواز تیار ہو رہی ہے…');
     let played = false;
-    for (const seg of segs){
+    /* پائپ لائن: پہلا ٹکڑا بنتے ہی بجائیں — اور وہ بج رہا ہو تو اگلا ٹکڑا پہلے سے منگوا لیں،
+       تاکہ ٹکڑوں کے درمیان انتظار ختم ہو اور پہلی آواز جلد آئے */
+    let nextBuf = fetchTTSBuf(segs[0]);
+    for (let i = 0; i < segs.length; i++){
       if (my !== speakToken) return;
-      const buf = await fetchTTSBuf(seg);
+      const buf = await nextBuf;
+      if (i + 1 < segs.length) nextBuf = fetchTTSBuf(segs[i + 1]);
       if (my !== speakToken) return;
       if (!buf) continue;
       setStatus('');
@@ -482,9 +503,128 @@ function normPhone(p){
   if (d.startsWith('0')) d = '92' + d.slice(1);
   return d;
 }
-function findContact(text){
-  const t = (text || '').trim();
-  return contacts.find(c => c.name && t.includes(c.name)) || null;
+/* نام کی نرم صورت: اعراب/ٹٹویل ختم، ی/ي، ک/ك، ہ/ة/ھ وغیرہ یکساں،
+   لاطینی حروف چھوٹے، خالی جگہیں ختم — تاکہ املا کے فرق سے نام نہ رُکے۔ */
+function normName(s){
+  let t = (s || '').toLowerCase();
+  t = t.replace(/[ً-ٰٟ]/g, '');
+  t = t.replace(/ـ/g, '');
+  t = t.replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+       .replace(/ة/g, 'ہ').replace(/ھ/g, 'ہ')
+       .replace(/ؤ/g, 'و').replace(/ئ/g, 'ی')
+       .replace(/أ|إ|آ/g, 'ا')
+       .replace(/‌/g, '');
+  return t.replace(/[^a-z0-9ء-ی]/g, '');
+}
+/* اردو نام → لاطینی (حرفی) — فون کے رابطے انگریزی ناموں سے محفوظ ہوتے ہیں،
+   اس لیے بولا ہوا اردو نام لاطینی بنا کر بھی ملایا جاتا ہے۔ */
+const UR_DIGRAPH = { 'بھ':'bh','پھ':'ph','تھ':'th','ٹھ':'th','چھ':'chh','جھ':'jh','دھ':'dh','ڈھ':'dh','ڑھ':'rh','کھ':'kh','گھ':'gh' };
+const UR_LATIN = { 'ا':'a','آ':'a','ب':'b','پ':'p','ت':'t','ٹ':'t','ث':'s','ج':'j','چ':'ch','ح':'h','خ':'kh','د':'d','ڈ':'d','ذ':'z','ر':'r','ڑ':'r','ز':'z','ژ':'zh','س':'s','ش':'sh','ص':'s','ض':'z','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ک':'k','گ':'g','ل':'l','م':'m','ن':'n','و':'o','ہ':'h','ھ':'h','ء':'','ی':'i','ے':'e','ئ':'i','ؤ':'o' };
+function urduToLatin(raw){
+  let t = (raw || '').replace(/[ً-ٰٟ]/g, '').replace(/ـ/g, '');
+  t = t.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ہ').replace(/‌/g, ' ');
+  let out = '';
+  for (let i = 0; i < t.length; i++){
+    const two = t.substr(i, 2);
+    if (UR_DIGRAPH[two]){ out += UR_DIGRAPH[two]; i++; continue; }
+    const ch = t[i];
+    if (UR_LATIN[ch] !== undefined) out += UR_LATIN[ch];
+    else if (/[a-zA-Z0-9]/.test(ch)) out += ch.toLowerCase();
+  }
+  return out;
+}
+function stripVowels(s){ return (s || '').replace(/[aeiou]/g, ''); }
+function editDist(a, b){
+  if (a === b) return 0;
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let prev = []; for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++){
+    const cur = [i];
+    for (let j = 1; j <= n; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+/* ایک لفظ (query) اور ایک رابطہ نام کے درمیان نرم میل — اردو صورت، لاطینی صورت،
+   بے‌آواز (vowel-less) صورت اور چھوٹا edit فاصلہ، سب آزمائے جاتے ہیں۔ */
+function tokenMatchesName(tok, cname){
+  const tU = normName(tok), cU = normName(cname);
+  if (tU.length >= 2 && cU.length >= 2 && (cU.includes(tU) || tU.includes(cU))) return true;
+  const tL = urduToLatin(tok);
+  const cL = (cname || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (tL.length >= 3 && cL.length >= 3 && (cL.includes(tL) || tL.includes(cL))) return true;
+  const tV = stripVowels(tL), cV = stripVowels(cL);
+  if (tV.length >= 2 && cV.length >= 2){
+    if (tV === cV) return true;
+    if (tV.length >= 4 && cV.length >= 4 && (cV.includes(tV) || tV.includes(cV))) return true;
+    /* چھوٹا فاصلہ صرف تب — جب پہلا حرف بھی ایک ہو (محمد کو Ahmad سے الجھنے سے روک) */
+    const d = editDist(tV, cV);
+    const mx = Math.max(tV.length, cV.length);
+    if (tV[0] === cV[0] && (mx >= 7 ? d <= 2 : d <= 1)) return true;
+  }
+  return false;
+}
+/* پورے جملے سے ممکنہ رابطے تلاش کریں — ہر لفظ کو ہر رابطے کے ہر نام-حصے سے ملائیں۔
+   واپسی: امیدوار رابطوں کی فہرست (0، 1 یا کئی)۔ */
+function matchContacts(text){
+  const toks = (text || '').split(/[\s,،۔:：\-()]+/).filter(w => w && w.length >= 2);
+  const scored = [];
+  for (const c of contacts){
+    if (!c.name) continue;
+    const parts = c.name.split(/\s+/).filter(Boolean);
+    let score = 0;
+    for (const tok of toks){
+      if (tokenMatchesName(tok, c.name) || parts.some(p => tokenMatchesName(tok, p))) score++;
+    }
+    if (score > 0) scored.push({ c, score });
+  }
+  if (!scored.length) return [];
+  /* سب سے زیادہ لفظ ملنے والا/والے ہی امیدوار — پورا نام بولنے پر صحیح بندہ آگے آتا ہے */
+  const mx = Math.max.apply(null, scored.map(s => s.score));
+  return scored.filter(s => s.score === mx).map(s => s.c);
+}
+/* جملے سے فون نمبر نکالیں (اردو/عربی ہندسے بھی لاطینی کر کے) — نام نہ ملے تو براہِ راست نمبر چلے گا۔ */
+function extractPhone(text){
+  const conv = (text || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+                          .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const m = conv.match(/\+?\d[\d\s-]{6,}\d/);
+  if (!m) return null;
+  const d = m[0].replace(/\D/g, '');
+  return d.length >= 7 ? d : null;
+}
+/* مقامی تلاش ناکام ہو تو ماڈل سے ایک چھوٹی کال: صرف ناموں کی فہرست + کہا ہوا جملہ۔
+   احمد↔Ahmad جیسے بین-الخط میل میں ماڈل قابلِ اعتماد ہے۔ واپسی: رابطہ یا null۔ */
+async function llmMatchContact(text){
+  if (!apiKey || !contacts.length) return null;
+  const names = contacts.map(c => c.name).filter(Boolean);
+  if (!names.length) return null;
+  const prompt = 'A user speaks Urdu but his phone contacts are saved with English (Latin) names. ' +
+    'Saved contact names: ' + names.join(' | ') + '. ' +
+    'The user said (Urdu/roman mix): "' + text + '". ' +
+    'Which ONE saved contact is he most likely asking for? Reply with the EXACT saved name only, or NONE.';
+  for (const model of chatChain()){
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                               generationConfig: { maxOutputTokens: 60, temperature: 0 } })
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
+      const ans = parts.map(p => p.text || '').join('').trim();
+      if (!ans || /none/i.test(ans)) return null;
+      const hit = contacts.find(c => c.name && (normName(c.name) === normName(ans) || c.name.trim().toLowerCase() === ans.toLowerCase()));
+      if (hit) return hit;
+      const soft = matchContacts(ans);
+      if (soft.length === 1) return soft[0];
+      return null;
+    } catch(e){ /* اگلا ماڈل آزمائیں */ }
+  }
+  return null;
 }
 function renderChips(){
   const box = $('chips'); box.innerHTML = '';
@@ -537,20 +677,11 @@ async function detectAction(raw){
     return true;
   }
 
-  const contact = findContact(text);
   const wantsCall = /کال|فون کرو|رنگ کرو|ملاؤ|ملا دو/.test(text);
   const wantsMsg  = /میسج|پیغام|واٹس|بھیج/.test(text);
+  if (!wantsCall && !wantsMsg) return false;
 
-  if (contact && wantsCall){
-    const intl = normPhone(contact.phone);
-    pushHistory('user', text);
-    addMsg('bot', 'ٹھیک ہے زاہد بھائی، ' + contact.name + ' کا نمبر ڈائلر میں دے دیا ہے — کال کا بٹن دبائیں، بات آپ خود کر لیں گے۔',
-      { actions: [{ label: '📞 ' + contact.name + ' کو کال کریں', href: 'tel:+' + intl }] });
-    pushHistory('model', contact.name + ' کو کال کے لیے ڈائلر بٹن دیا۔');
-    await speak(contact.name + ' کو کال کا بٹن دے دیا ہے۔');
-    return true;
-  }
-  if (contact && wantsMsg){
+  function extractMsgBody(){
     let body = '';
     const colon = text.split(/[:：]/);
     if (colon.length > 1) body = colon.slice(1).join(' ').trim();
@@ -558,22 +689,87 @@ async function detectAction(raw){
       const keh = text.split('کہ');
       if (keh.length > 1) body = keh.slice(1).join('کہ').trim();
     }
-    if (!body) body = 'السلام علیکم';
+    return body || 'السلام علیکم';
+  }
+  function callAction(name, phone){
+    return { label: '📞 ' + name + ' کو کال کریں', href: 'tel:+' + normPhone(phone) };
+  }
+  function msgAction(name, phone){
+    const url = 'https://wa.me/' + normPhone(phone) + '?text=' + encodeURIComponent(extractMsgBody());
+    return { label: '💬 واٹس ایپ کھولیں — ' + name, href: url, green: true };
+  }
+  async function actOn(contact){
+    if (wantsCall){
+      pushHistory('user', text);
+      addMsg('bot', 'ٹھیک ہے زاہد بھائی، ' + contact.name + ' کا نمبر ڈائلر میں دے دیا ہے — کال کا بٹن دبائیں، بات آپ خود کر لیں گے۔',
+        { actions: [callAction(contact.name, contact.phone)] });
+      pushHistory('model', contact.name + ' کو کال کے لیے ڈائلر بٹن دیا۔');
+      await speak(contact.name + ' کو کال کا بٹن دے دیا ہے۔');
+      return true;
+    }
+    if (wantsMsg){
+      const body = extractMsgBody();
+      pushHistory('user', text);
+      addMsg('bot', 'پیغام تیار ہے — واٹس ایپ میں ' + contact.name + ' کی چیٹ کھلے گی اور پیغام وہاں لکھا ہوا ملے گا۔ آپ بس بھیجنے کا بٹن (➤) دبا دیں۔\n\nپیغام: «' + body + '»',
+        { actions: [msgAction(contact.name, contact.phone)] });
+      pushHistory('model', contact.name + ' کو واٹس ایپ پیغام کا بٹن دیا: ' + body);
+      await speak('پیغام تیار ہے۔ واٹس ایپ والا بٹن دبائیں۔');
+      return true;
+    }
+    return false;
+  }
+  function showChoices(list, note){
+    const actions = [];
+    for (const c of list.slice(0, 12)){
+      if (wantsCall) actions.push(callAction(c.name, c.phone));
+      if (wantsMsg) actions.push(msgAction(c.name, c.phone));
+    }
     pushHistory('user', text);
-    const intl = normPhone(contact.phone);
-    const url = 'https://wa.me/' + intl + '?text=' + encodeURIComponent(body);
-    addMsg('bot', 'پیغام تیار ہے — واٹس ایپ میں ' + contact.name + ' کی چیٹ کھلے گی اور پیغام وہاں لکھا ہوا ملے گا۔ آپ بس بھیجنے کا بٹن (➤) دبا دیں۔\n\nپیغام: «' + body + '»',
-      { actions: [{ label: '💬 واٹس ایپ کھولیں — ' + contact.name, href: url, green: true }] });
-    pushHistory('model', contact.name + ' کو واٹس ایپ پیغام کا بٹن دیا: ' + body);
-    await speak('پیغام تیار ہے۔ واٹس ایپ والا بٹن دبائیں۔');
+    addMsg('bot', note, { actions });
+    pushHistory('model', 'رابطہ چننے کے بٹن دیے۔');
+  }
+
+  /* 1) مقامی نرم تلاش (اردو/انگریزی بین-الخط میل سمیت) */
+  const cands = matchContacts(text);
+  if (cands.length === 1) return await actOn(cands[0]);
+  if (cands.length > 1){
+    showChoices(cands, 'ایک سے زیادہ نام ملے — کس کے لیے؟ نیچے بٹن دبائیں:');
+    await speak('ایک سے زیادہ نام ملے ہیں۔ نیچے سے چن لیں۔');
     return true;
   }
-  if ((wantsCall || wantsMsg) && !contact){
-    addMsg('bot', 'زاہد بھائی، یہ نام میرے رابطوں میں نہیں ملا۔ پہلے ⚙️ ترتیبات میں اس بندے کا نام اور نمبر شامل کر دیں، پھر میں کال/میسج کرا دوں گا۔');
-    await speak('یہ نام رابطوں میں نہیں ہے۔ پہلے ترتیبات میں شامل کریں۔');
-    return true;
+  /* 2) ماڈل سے پوچھیں (صرف نام، نمبر نہیں بھیجے جاتے) */
+  setStatus('🔎 رابطہ تلاش کر رہا ہوں…');
+  const llmHit = await llmMatchContact(text);
+  setStatus('');
+  if (llmHit) return await actOn(llmHit);
+  /* 3) جملے میں نمبر ہو تو براہِ راست اسی پر */
+  const num = extractPhone(text);
+  if (num){
+    if (wantsCall){
+      pushHistory('user', text);
+      addMsg('bot', 'ٹھیک ہے زاہد بھائی، اس نمبر کا ڈائلر بٹن دے دیا ہے — کال کا بٹن دبائیں۔', { actions: [callAction(num, num)] });
+      pushHistory('model', num + ' پر کال کا بٹن دیا۔');
+      await speak('نمبر کا کال بٹن دے دیا ہے۔');
+      return true;
+    }
+    if (wantsMsg){
+      const body = extractMsgBody();
+      pushHistory('user', text);
+      addMsg('bot', 'پیغام تیار ہے — واٹس ایپ میں اس نمبر کی چیٹ کھلے گی۔ آپ بس بھیجنے کا بٹن (➤) دبا دیں۔\n\nپیغام: «' + body + '»', { actions: [msgAction(num, num)] });
+      pushHistory('model', num + ' پر واٹس ایپ پیغام کا بٹن دیا: ' + body);
+      await speak('پیغام تیار ہے۔ واٹس ایپ والا بٹن دبائیں۔');
+      return true;
+    }
   }
-  return false;
+  /* 4) آخری صورت: بند دروازہ نہیں — محفوظ رابطے بٹنوں میں، یا نمبر بولنے کی دعوت */
+  if (contacts.length){
+    showChoices(contacts, 'یہ نام نہیں ملا — نیچے سے چن لیں یا نمبر بولیں/لکھیں، میں اسی نمبر پر کرا دوں گا:');
+    await speak('یہ نام نہیں ملا۔ نیچے سے چن لیں یا نمبر بولیں۔');
+  } else {
+    addMsg('bot', 'زاہد بھائی، ابھی کوئی رابطہ محفوظ نہیں۔ نمبر بولیں/لکھیں تو اسی پر کرا دوں گا، یا پہلے ⚙️ ترتیبات میں رابطے شامل کر دیں۔');
+    await speak('کوئی رابطہ محفوظ نہیں۔ نمبر بولیں یا ترتیبات میں شامل کریں۔');
+  }
+  return true;
 }
 
 /* ============ Image generation (Pollinations, free) ============ */
@@ -599,7 +795,7 @@ function generateImage(prompt){
 }
 
 /* ============ Gemini chat ============ */
-async function askGemini(userText){
+async function askGemini(userText, image){
   if (!apiKey){
     addMsg('bot', 'زاہد بھائی، پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں — ایک ہی بار ڈالنی ہے، پھر میں بات شروع کر دوں گا۔');
     openSettings();
@@ -607,6 +803,10 @@ async function askGemini(userText){
   }
   setStatus('🤔 سوچ رہا ہوں…');
   const contents = history.slice(-20).map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+  /* بھیجی گئی تصویر آخری (موجودہ) سوال کے ساتھ inline_data کے طور پر — ماڈل اسے دیکھ کر جواب دے گا */
+  if (image && contents.length){
+    contents[contents.length - 1].parts.push({ inline_data: { mime_type: image.mime, data: image.b64 } });
+  }
   const wantsWriting = /اسکرپٹ|سکرپٹ|لکھو|لکھ دو|لکھ دیں|لکھ کر|موضوع|ٹاپک|script/i.test(userText);
   const maxTok = wantsWriting ? 8192 : 800;
   try {
@@ -629,7 +829,7 @@ async function askGemini(userText){
         const data = await res.json();
         const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
         reply = parts.map(p => p.text || '').join('').trim();
-        if (reply) break;
+        if (reply){ lastChatOk = model; LS.set('za_chat_ok', model); break; }
         lastErr = new Error('خالی جواب (' + model + ')');
       } catch(e2){ lastErr = e2; }
     }
@@ -646,20 +846,101 @@ async function askGemini(userText){
     }
   } catch(e){
     setStatus('');
-    addMsg('bot', 'رابطے میں مسئلہ آیا ہے۔ نیٹ چیک کریں، اور ترتیبات میں Key درست ہونے کی تصدیق کر لیں۔\n(تفصیل: ' + e.message + ')');
+    if (image){
+      addMsg('bot', '📷 تصویر دیکھنے میں مسئلہ آیا — ماڈل نے تصویر قبول نہیں کی یا نیٹ رک گیا۔ نیٹ چیک کر کے تصویر دوبارہ بھیجیں۔\n(تفصیل: ' + e.message + ')');
+    } else {
+      addMsg('bot', 'رابطے میں مسئلہ آیا ہے۔ نیٹ چیک کریں، اور ترتیبات میں Key درست ہونے کی تصدیق کر لیں۔\n(تفصیل: ' + e.message + ')');
+    }
   }
 }
 
 /* ============ Send flow ============ */
-async function handleUserText(text){
-  const t = (text || '').trim();
+/* فوری اقرار: آواز سنتے ہی ڈیوائس کی اپنی آواز سے چھوٹی سی سطر («جی، سن لیا» وغیرہ) —
+   نیٹ ورک کا بالکل انتظار نہیں، تاکہ «سنا بھی یا نہیں» والی خاموشی ختم ہو۔
+   یہ فلر ہے: نہ چیٹ میں لکھا جاتا ہے، نہ بات چیت کی تاریخ میں شامل ہوتا ہے۔
+   ڈیوائس آواز دستیاب نہ ہو تو خاموشی سے آگے بڑھیں (اسٹیٹس والا اقرار پھر بھی نظر آئے گا)۔ */
+const ACK_LINES = ['جی، سن لیا', 'ٹھیک ہے', 'جی زاہد بھائی'];
+let ackIdx = 0;
+async function instantAckWait(){
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const line = ACK_LINES[ackIdx++ % ACK_LINES.length];
+    await Promise.race([deviceSpeakAsync(line), sleep(1600)]);
+    try { speechSynthesis.cancel(); } catch(e){}
+  } catch(e){}
+}
+
+async function handleUserText(text, fromVoice){
+  let t = (text || '').trim();
+  /* 📷 زیرِ التواء تصویر ہو تو اگلا سوال (بولا/لکھا) اسی تصویر کے ساتھ جائے گا — ایک بار، پھر صاف */
+  if (pendingImage){
+    const img = pendingImage; pendingImage = null; updateAttachUI();
+    if (t){
+      addMsg('user', t);
+      setStatus(fromVoice ? '✓ سن لیا — جواب آ رہا ہے…' : '🤔 سوچ رہا ہوں…');
+      if (fromVoice) await instantAckWait();
+    }
+    if (!t) t = 'اس تصویر کو دیکھ کر اردو میں سمجھاؤ — اس میں کیا ہے؟';
+    convoLang = detectLang(t);
+    pushHistory('user', t);
+    await askGemini(t, img);
+    return;
+  }
   if (!t) return;
   convoLang = detectLang(t);
   addMsg('user', t);
+  setStatus(fromVoice ? '✓ سن لیا — جواب آ رہا ہے…' : '🤔 سوچ رہا ہوں…');
+  if (fromVoice) await instantAckWait();
   if (await detectAction(t)) return;   /* actions record their own history lines */
   pushHistory('user', t);
   await askGemini(t);
 }
+
+/* ============ 📷 تصویر بھیجنا (گیلری سے) ============
+   «＋» بٹن سے فون کی گیلری/اسکرین شاٹ چنیں — تصویر چھوٹی کر کے (زیادہ سے زیادہ
+   1024px، JPEG 0.85 — سست نیٹ پر ہلکی رہے) چیٹ میں نظر آتی ہے اور اگلے سوال کے
+   ساتھ ماڈل کو جاتی ہے۔ کال موڈ میں بھی: اٹیچ کے بعد اگلا بولا ہوا سوال اسی
+   تصویر کے ساتھ جائے گا۔ */
+let pendingImage = null;   /* { dataUrl, mime, b64 } */
+function updateAttachUI(){
+  $('attachBtn').classList.toggle('attached', !!pendingImage);
+  if (pendingImage) setStatus('📷 تصویر شامل ہو گئی ہے — اب سوال بولیں یا لکھیں، یا بھیجنے کے لیے ➤ دبائیں');
+}
+function downscaleImage(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxEdge = 1024;
+        const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+        URL.revokeObjectURL(url);
+        resolve({ dataUrl, mime: 'image/jpeg', b64: dataUrl.split(',')[1] });
+      } catch(err){ URL.revokeObjectURL(url); reject(err); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image load')); };
+    img.src = url;
+  });
+}
+$('attachBtn').onclick = () => { $('fileIn').value = ''; $('fileIn').click(); };
+$('fileIn').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  setStatus('📷 تصویر تیار کر رہا ہوں…');
+  try {
+    pendingImage = await downscaleImage(f);
+    addMsg('user', '📷 تصویر بھیجی', { img: pendingImage.dataUrl });
+    updateAttachUI();
+  } catch(err){
+    setStatus('');
+    addMsg('bot', 'تصویر نہیں کھل سکی — کوئی اور تصویر آزمائیں۔');
+  }
+});
 $('sendBtn').onclick = () => { const v = $('textIn').value; $('textIn').value = ''; handleUserText(v); };
 $('textIn').addEventListener('keydown', e => { if (e.key === 'Enter'){ $('sendBtn').click(); } });
 $('imgBtn').onclick = () => {
@@ -677,7 +958,7 @@ function setupRecognition(){
   r.lang = 'ur-PK'; r.interimResults = false; r.continuous = false; r.maxAlternatives = 1;
   r.onresult = e => {
     const text = e.results[0][0].transcript || '';
-    if (text) handleUserText(text);
+    if (text) handleUserText(text, true);
   };
   r.onend = () => { listening = false; $('micBtn').classList.remove('listening'); setStatus(''); };
   r.onerror = e => {
@@ -709,14 +990,15 @@ $('micBtn').onclick = () => {
 /* ============ 📞 کال موڈ (Call Mode) ============
    ایک بار «کال موڈ» دبائیں — پھر لوپ چلتا ہے: سنیں → جواب (آواز سمیت) →
    آواز ختم ہوتے ہی خود دوبارہ سنیں۔ یہ سلسلہ فون کال کی طرح چلتا رہتا ہے
-   جب تک زاہد بھائی خود «کال ختم کریں» نہ دبائیں — یا لگاتار 3 بار خاموشی
-   (کچھ نہ سنا گیا) ہو جائے، تب کال موڈ خود بند ہو جاتا ہے۔
+   اور خود کبھی نہیں کٹتا: خاموشی ہو، کچھ سمجھ نہ آئے، یا نیٹ/آواز کی عارضی
+   خرابی آئے — ہر صورت میں تھوڑا رک کر دوبارہ سننا شروع ہو جاتا ہے۔
+   کال موڈ صرف دو صورتوں میں بند ہوتا ہے: زاہد بھائی خود «📵 کال ختم کریں»
+   دبائیں، یا مائیک کی اجازت ہی نہ ہو (تب صاف پیغام آتا ہے)۔
    بولتے وقت مائیک ہرگز نہیں چلتا، تاکہ اسسٹنٹ اپنی آواز خود نہ سن لے۔ */
 let callMode = false;
-let callSilence = 0;
-const CALL_MAX_SILENCE = 3;
 let callRecog = null;
 let callListenResolve = null;
+let callForceUrdu = false;   /* زبان کی پہچان ناکام ہو تو اردو مائیک پر واپس */
 
 function updateCallUI(){
   $('callBtn').style.display = callMode ? 'none' : 'block';
@@ -736,7 +1018,7 @@ function callListenOnce(){
       try { r.stop(); } catch(e){}
       resolve(v);
     };
-    try { r.lang = recogLang(); } catch(e){}
+    try { r.lang = callForceUrdu ? 'ur-PK' : recogLang(); } catch(e){}
     r.interimResults = false; r.continuous = false; r.maxAlternatives = 1;
     r.onresult = e => {
       const t = ((e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '').trim();
@@ -744,15 +1026,15 @@ function callListenOnce(){
     };
     r.onerror = e => {
       const code = (e && e.error) || 'unknown';
-      if (code === 'no-speech' || code === 'aborted') done('silence');
-      else done('error:' + code);
+      if (code === 'not-allowed' || code === 'service-not-allowed') done('error:not-allowed');
+      else if (code === 'language-not-supported'){ callForceUrdu = true; done('silence'); }
+      else done('silence');   /* no-speech / aborted / network وغیرہ — کال موڈ جاری، دوبارہ سنیں */
     };
     r.onend = () => { setTimeout(() => done('silence'), 60); };
     try { r.start(); } catch(e){ done('error:start'); }
   });
 }
 async function callLoop(){
-  callSilence = 0;
   while (callMode){
     setStatus('📞 کال موڈ — 🎧 سن رہا ہوں… بولیں');
     $('micBtn').classList.add('listening');
@@ -760,35 +1042,22 @@ async function callLoop(){
     $('micBtn').classList.remove('listening');
     if (!callMode) break;
     if (res && res.type === 'speech'){
-      callSilence = 0;
-      await handleUserText(res.text);       /* اس میں جواب کی آواز کا انتظار بھی شامل ہے */
+      setStatus('🤔 سوچ رہا ہوں…');
+      /* جواب/آواز کی خرابی چیٹ میں آ جاتی ہے — کال موڈ اس سے بند نہیں ہوتا */
+      try { await handleUserText(res.text, true); } catch(e){}
       await sleep(200);
       await waitSpeechIdle();
-    } else if (res === 'silence'){
-      callSilence++;
-      if (callSilence >= CALL_MAX_SILENCE){
-        endCallMode();
-        addMsg('bot', 'آپ خاموش ہیں، میں رک رہا ہوں — جب چاہیں 📞 کال موڈ دوبارہ دبا دیں۔');
-        speak('آپ خاموش ہیں، میں رک رہا ہوں۔ جب چاہیں کال موڈ دوبارہ دبا دیں۔');
-        break;
-      }
-      setStatus('📞 کال موڈ — کچھ سنا نہیں، دوبارہ سن رہا ہوں… (' + callSilence + '/' + CALL_MAX_SILENCE + ')');
-      await sleep(350);
-    } else if (typeof res === 'string' && res.indexOf('error:') === 0){
-      const code = res.slice(6);
+    } else if (res === 'error:not-allowed'){
+      /* واحد خودکار اختتام: مائیک کی اجازت ہی نہ ہو */
       endCallMode();
-      if (code === 'not-allowed' || code === 'service-not-allowed')
-        addMsg('bot', '📞 کال موڈ بند ہو گیا: مائیک کی اجازت درکار ہے — براؤزر میں مائیک کی اجازت دے کر کال موڈ دوبارہ دبائیں۔');
-      else if (code === 'language-not-supported')
-        addMsg('bot', '📞 کال موڈ بند ہو گیا: اس زبان کی آواز پہچان اس فون پر دستیاب نہیں — ترتیبات میں مائیک کی زبان «اردو» رکھ کر دوبارہ کوشش کریں۔');
-      else if (code === 'network')
-        addMsg('bot', '📞 کال موڈ بند ہو گیا: نیٹ کا مسئلہ ہے — نیٹ چیک کر کے دوبارہ کوشش کریں۔');
-      else if (code === 'norecog')
-        addMsg('bot', '📞 کال موڈ نہیں چل سکتا: اس براؤزر میں آواز کی سہولت نہیں — Chrome میں کھولیں۔');
-      else
-        addMsg('bot', '📞 کال موڈ بند ہو گیا — کال موڈ دوبارہ دبا کر کوشش کریں۔');
+      addMsg('bot', '📞 کال موڈ بند ہو گیا: مائیک کی اجازت درکار ہے — براؤزر میں مائیک کی اجازت دے کر کال موڈ دوبارہ دبائیں۔');
       break;
-    } else break;
+    } else {
+      /* خاموشی، خالی نتیجہ یا کوئی بھی عارضی خرابی — کال موڈ خود بند نہیں ہوگا؛
+         تھوڑا رک کر دوبارہ سننا شروع کریں (جب تک زاہد بھائی خود نہ کاٹیں) */
+      setStatus('📞 کال موڈ — 🎧 سن رہا ہوں… بولیں');
+      await sleep(600);
+    }
   }
 }
 function startCallMode(){
@@ -797,13 +1066,13 @@ function startCallMode(){
   if (!apiKey){ addMsg('bot', 'زاہد بھائی، کال موڈ سے پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں۔'); openSettings(); return; }
   try { if (recog && listening){ recog.stop(); } } catch(e){}
   stopSpeaking();
-  callMode = true; callSilence = 0;
+  callMode = true;
   updateCallUI();
-  addMsg('bot', '📞 کال موڈ شروع ہو گیا — اب بس بولتے جائیں: میں سنوں گا، آواز میں جواب دوں گا، پھر خود دوبارہ سننے لگوں گا۔ ختم کرنا ہو تو «📵 کال ختم کریں» دبائیں۔ لگاتار تین بار خاموشی رہی تو میں خود رک جاؤں گا۔');
+  addMsg('bot', '📞 کال موڈ شروع ہو گیا — اب بس بولتے جائیں: میں سنوں گا، آواز میں جواب دوں گا، پھر خود دوبارہ سننے لگوں گا۔ یہ کال خود بند نہیں ہوگی — خاموشی پر بھی میں سنتا رہوں گا؛ ختم کرنا ہو تو صرف «📵 کال ختم کریں» دبائیں۔');
   callLoop();
 }
 function endCallMode(){
-  callMode = false; callSilence = 0;
+  callMode = false;
   if (callListenResolve){ const r = callListenResolve; callListenResolve = null; r('stopped'); }
   try { if (callRecog) callRecog.abort(); } catch(e){}
   callRecog = null;
