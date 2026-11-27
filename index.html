@@ -48,6 +48,7 @@
     font-size: 16px; font-weight:700; padding: 10px 18px;
   }
   a.action-btn.green, button.action-btn.green { background:#1fae54; }
+  .action-btn.big { display:block; width:100%; text-align:center; font-size:19px; padding:16px 20px; margin-top:6px; }
   #chips {
     flex: 0 0 auto; display:flex; gap:8px; overflow-x:auto; padding: 6px 12px;
     background:#ffffff;
@@ -70,24 +71,17 @@
     background:#e8e8e8; color:#111111; border:1px solid #c9c9c9; font-size:21px; cursor:pointer;
   }
   .round-btn.attached { background:#1fae54; color:#ffffff; border-color:#178a43; }
-  #micBtn {
-    display:block; margin: 12px auto 2px; width: 92px; height: 92px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #9a82ff, #7c5cff 60%, #5a3fd6);
-    border: 3px solid #b7a6ff; color:#fff; font-size: 40px; cursor: pointer;
-    box-shadow: 0 8px 28px rgba(124,92,255,.45);
-  }
+  #micBtn { background:#7c5cff; color:#ffffff; border-color:#5a3fd6; font-size:22px; box-shadow: 0 4px 14px rgba(124,92,255,.35); }
   #micBtn.listening { background: radial-gradient(circle at 35% 30%, #ff9a9a, #e53935 60%, #b71c1c); border-color:#ffb3b3; animation: pulse 1s infinite; }
+  #levelWrap { display:none; height:6px; background:#e6e6e6; border-radius:999px; margin-top:8px; overflow:hidden; }
+  #levelFill { height:100%; width:0%; background:#7c5cff; border-radius:999px; transition: width .08s linear; }
+  .callrow { display:flex; justify-content:center; margin-top:8px; }
   @keyframes pulse { 0%{transform:scale(1)} 50%{transform:scale(1.07)} 100%{transform:scale(1)} }
-  #callBtn {
-    display:block; margin: 10px auto 0; background:#1fae54; color:#fff; border:none;
-    border-radius: 999px; padding: 13px 28px; font-size: 18px; font-weight: 700; cursor: pointer;
-    box-shadow: 0 6px 20px rgba(31,174,84,.35);
+  #callBtn, #callStopBtn {
+    border:none; border-radius: 999px; padding: 9px 24px; font-size: 16px; font-weight: 700; cursor: pointer; color:#fff;
   }
-  #callStopBtn {
-    display:none; margin: 10px auto 0; background:#e53935; color:#fff; border:none;
-    border-radius: 999px; padding: 13px 28px; font-size: 18px; font-weight: 700; cursor: pointer;
-    box-shadow: 0 6px 20px rgba(229,57,53,.35);
-  }
+  #callBtn { background:#1fae54; box-shadow: 0 4px 14px rgba(31,174,84,.30); }
+  #callStopBtn { display:none; background:#e53935; box-shadow: 0 4px 14px rgba(229,57,53,.30); }
   #status { text-align:center; font-size: 14px; color:#555555; min-height: 20px; margin-top:6px; }
   /* Settings sheet */
   #settings {
@@ -136,15 +130,18 @@
 
 <div id="composer">
   <div class="row">
-    <input id="textIn" type="text" placeholder="یہاں لکھیں یا مائیک دبائیں…" autocomplete="off">
     <button class="round-btn" id="attachBtn" title="تصویر بھیجیں — گیلری سے چنیں">＋</button>
     <input type="file" id="fileIn" accept="image/*" hidden>
+    <input id="textIn" type="text" placeholder="یہاں لکھیں یا مائیک دبائیں…" autocomplete="off">
     <button class="round-btn" id="imgBtn" title="تصویر بنائیں">🖼️</button>
+    <button class="round-btn" id="micBtn" title="بولیں">🎤</button>
     <button class="round-btn" id="sendBtn" title="بھیجیں">➤</button>
   </div>
-  <button id="micBtn" title="بولیں">🎤</button>
-  <button id="callBtn" title="کال موڈ">📞 کال موڈ — بات شروع کریں</button>
-  <button id="callStopBtn" title="کال ختم کریں">📵 کال ختم کریں</button>
+  <div id="levelWrap"><div id="levelFill"></div></div>
+  <div class="callrow">
+    <button id="callBtn" title="کال موڈ">📞 کال موڈ</button>
+    <button id="callStopBtn" title="کال ختم کریں">📵 کال ختم کریں</button>
+  </div>
   <div id="status"></div>
 </div>
 
@@ -264,7 +261,8 @@ function systemPrompt(forVoice){
     'تمہارا ایک بڑا کام ویڈیو اسکرپٹ لکھنا ہے: جب زاہد بھائی کوئی موضوع (ٹاپک) دیں اور اسکرپٹ مانگیں تو خلاصہ یا خاکہ مت دو — ' +
     'مکمل یوٹیوب اسکرپٹ لکھو: سب سے پہلے ایک مضبوط ہُک (پہلی چند سطریں ایسی کہ سننے والا رک جائے)، پھر پوری ویڈیو کا بولا جانے والا مکمل اسکرپٹ ' +
     'اسی زبان میں جس میں زاہد بھائی نے موضوع دیا ہے (اردو / سندھی عربی رسم الخط / ہندی / انگریزی English)، سادہ زبان، چھوٹے فقروں اور بات چیت کے انداز میں، آخر تک مکمل۔ اسکرپٹ آدھا مت چھوڑو۔ ' +
-    'ہاں، اگر وہ صرف آؤٹ لائن یا خلاصہ مانگیں تو وہی دو۔ عام بات چیت میں جواب مختصر رکھو، مگر اسکرپٹ مانگنے پر پوری لمبائی میں لکھو۔';
+    'ہاں، اگر وہ صرف آؤٹ لائن یا خلاصہ مانگیں تو وہی دو۔ عام بات چیت میں جواب مختصر رکھو، مگر اسکرپٹ مانگنے پر پوری لمبائی میں لکھو۔' +
+    ' عمل کا قاعدہ (بہت اہم): تم خود کوئی کال نہیں کر سکتے اور کوئی میسج نہیں بھیج سکتے — ایپ صرف تیار بٹن دیتی ہے؛ زاہد بھائی بٹن دبائیں تو WhatsApp یا ڈائلر کھلتا ہے اور وہاں ان کے Send یا کال کے بٹن دبانے سے عمل مکمل ہوتا ہے۔ اس لیے کال یا میسج کے بارے میں کبھی یہ مت کہو: «بھیج دیا»، «کال کر دی»، «ہو گیا»۔ ہمیشہ یوں کہو: «میسج تیار ہے — نیچے سبز بٹن دبائیں، WhatsApp میں اسی کی چیٹ کھلے گی، وہاں Send دبا دیں تو میسج جائے گا»۔';
   if (forVoice){
     /* فون پر بات چیت جیسا قدرتی انداز: آواز والے جواب کی شروعات زاہد بھائی کی بات کے
        ایک بہت مختصر دہراؤ سے — پھر فوراً اصل جواب۔ صرف ایک مختصر شق، تاکہ پہلے جملے
@@ -290,12 +288,6 @@ function detectLang(text){
   const arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
   if (latin >= 2 && latin > arabic) return 'en';         /* لاطینی حروف غالب → انگریزی */
   return 'ur';
-}
-function recogLang(){
-  if (langPref === 'sd') return 'sd-PK';                 /* کوشش — سپورٹ یقینی نہیں */
-  if (langPref === 'hi') return 'hi-IN';
-  if (langPref === 'en') return 'en-US';
-  return 'ur-PK';                                        /* auto اور ur دونوں میں اردو */
 }
 function ttsLangCode(text){
   const L = detectLang(text);
@@ -339,7 +331,7 @@ function addMsg(role, text, opts){
     const row = document.createElement('div'); row.className = 'action-row';
     opts.actions.forEach(a => {
       const b = document.createElement('a');
-      b.className = 'action-btn' + (a.green ? ' green' : '');
+      b.className = 'action-btn' + (a.green ? ' green' : '') + (a.big ? ' big' : '');
       b.textContent = a.label; b.href = a.href; b.target = '_blank'; b.rel = 'noopener';
       row.appendChild(b);
     });
@@ -861,8 +853,8 @@ async function detectAction(raw){
     return true;
   }
 
-  const wantsCall = /کال|فون کرو|رنگ کرو|ملاؤ|ملا دو/.test(text);
-  const wantsMsg  = /میسج|پیغام|واٹس|بھیج/.test(text);
+  const wantsCall = /کال|فون کر|رنگ کرو|ملاؤ|ملا دو|رابطہ کرو|نمبر ملا|\bcall\b|\bphone\b/i.test(text);
+  const wantsMsg  = /میسج|پیغام|واٹس|بھیج|پہنچا|\bwhatsapp\b|\bmessage\b|\bsend\b/i.test(text);
   if (!wantsCall && !wantsMsg) return false;
 
   function extractMsgBody(){
@@ -876,25 +868,25 @@ async function detectAction(raw){
     return body || 'السلام علیکم';
   }
   function callAction(name, phone){
-    return { label: '📞 ' + name + ' کو کال کریں', href: 'tel:+' + normPhone(phone) };
+    return { label: '📞 کال کریں — ' + name, href: 'tel:+' + normPhone(phone), big: true };
   }
   function msgAction(name, phone){
     const url = 'https://wa.me/' + normPhone(phone) + '?text=' + encodeURIComponent(extractMsgBody());
-    return { label: '💬 واٹس ایپ کھولیں — ' + name, href: url, green: true };
+    return { label: '🟢 WhatsApp کھولیں — ' + name + ' کو میسج بھیجیں', href: url, green: true, big: true };
   }
   async function actOn(contact){
     if (wantsCall){
       pushHistory('user', text);
-      addMsg('bot', 'ٹھیک ہے زاہد بھائی، ' + contact.name + ' کا نمبر ڈائلر میں دے دیا ہے — کال کا بٹن دبائیں، بات آپ خود کر لیں گے۔',
+      addMsg('bot', 'کال تیار ہے — نیچے بڑا بٹن دبائیں، ڈائلر میں ' + contact.name + ' کا نمبر آ جائے گا، وہاں کال کا بٹن دبا دیں تو کال لگے گی۔ بات آپ خود کر لیں گے۔',
         { actions: [callAction(contact.name, contact.phone)] });
       pushHistory('model', contact.name + ' کو کال کے لیے ڈائلر بٹن دیا۔');
-      await speak(contact.name + ' کو کال کا بٹن دے دیا ہے۔');
+      await speak('کال تیار ہے۔ نیچے بڑا بٹن دبائیں۔');
       return true;
     }
     if (wantsMsg){
       const body = extractMsgBody();
       pushHistory('user', text);
-      addMsg('bot', 'پیغام تیار ہے — واٹس ایپ میں ' + contact.name + ' کی چیٹ کھلے گی اور پیغام وہاں لکھا ہوا ملے گا۔ آپ بس بھیجنے کا بٹن (➤) دبا دیں۔\n\nپیغام: «' + body + '»',
+      addMsg('bot', 'میسج تیار ہے — نیچے سبز بٹن دبائیں، WhatsApp میں ' + contact.name + ' کی چیٹ کھلے گی اور میسج وہاں لکھا ہوا ملے گا، وہاں Send دبا دیں تو میسج جائے گا۔\n\nمیسج: «' + body + '»',
         { actions: [msgAction(contact.name, contact.phone)] });
       pushHistory('model', contact.name + ' کو واٹس ایپ پیغام کا بٹن دیا: ' + body);
       await speak('پیغام تیار ہے۔ واٹس ایپ والا بٹن دبائیں۔');
@@ -931,15 +923,15 @@ async function detectAction(raw){
   if (num){
     if (wantsCall){
       pushHistory('user', text);
-      addMsg('bot', 'ٹھیک ہے زاہد بھائی، اس نمبر کا ڈائلر بٹن دے دیا ہے — کال کا بٹن دبائیں۔', { actions: [callAction(num, num)] });
+      addMsg('bot', 'کال تیار ہے — نیچے بڑا بٹن دبائیں، ڈائلر میں یہ نمبر آ جائے گا، وہاں کال کا بٹن دبا دیں تو کال لگے گی۔', { actions: [callAction(num, num)] });
       pushHistory('model', num + ' پر کال کا بٹن دیا۔');
-      await speak('نمبر کا کال بٹن دے دیا ہے۔');
+      await speak('کال تیار ہے۔ نیچے بڑا بٹن دبائیں۔');
       return true;
     }
     if (wantsMsg){
       const body = extractMsgBody();
       pushHistory('user', text);
-      addMsg('bot', 'پیغام تیار ہے — واٹس ایپ میں اس نمبر کی چیٹ کھلے گی۔ آپ بس بھیجنے کا بٹن (➤) دبا دیں۔\n\nپیغام: «' + body + '»', { actions: [msgAction(num, num)] });
+      addMsg('bot', 'میسج تیار ہے — نیچے سبز بٹن دبائیں، WhatsApp میں اس نمبر کی چیٹ کھلے گی اور میسج وہاں لکھا ہوا ملے گا، وہاں Send دبا دیں تو میسج جائے گا۔\n\nمیسج: «' + body + '»', { actions: [msgAction(num, num)] });
       pushHistory('model', num + ' پر واٹس ایپ پیغام کا بٹن دیا: ' + body);
       await speak('پیغام تیار ہے۔ واٹس ایپ والا بٹن دبائیں۔');
       return true;
@@ -1293,134 +1285,427 @@ $('imgBtn').onclick = () => {
   else { $('textIn').focus(); $('textIn').placeholder = 'تصویر کی تفصیل لکھیں، پھر 🖼️ دبائیں…'; }
 };
 
-/* ============ Speech In (ur-PK) ============ */
-let recog = null, listening = false;
-function setupRecognition(){
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
-  const r = new SR();
-  r.lang = 'ur-PK'; r.interimResults = false; r.continuous = false; r.maxAlternatives = 1;
-  r.onresult = e => {
-    const text = e.results[0][0].transcript || '';
-    if (text) handleUserText(text, true);
-  };
-  r.onend = () => { listening = false; $('micBtn').classList.remove('listening'); setStatus(''); };
-  r.onerror = e => {
-    listening = false; $('micBtn').classList.remove('listening');
-    if (e.error === 'not-allowed') setStatus('مائیک کی اجازت درکار ہے — براؤزر میں اجازت دیں۔');
-    else if (e.error === 'language-not-supported'){
-      /* مثلاً سندھی پہچان فون پر نہ ہو — ایپ رکے گی نہیں، اردو مائیک پر واپس */
-      setStatus('اس زبان کی آواز پہچان اس فون پر دستیاب نہیں — مائیک اردو پر لگا دیا ہے، یا لکھ کر بھیجیں۔');
-      try { r.lang = 'ur-PK'; } catch(err){}
-    }
-    else setStatus('آواز سمجھ نہیں آئی، دوبارہ کوشش کریں۔');
-  };
-  return r;
+/* ============ آواز اندر (Voice In) — اپنی ریکارڈنگ + Gemini کی سماعت ============
+   براؤزر کی آواز-پہچان مکمل ختم کر دی گئی ہے: اس کے شروع ہونے کی «گھنٹی» (اسٹارٹ-ٹون)
+   صفحہ بند نہیں کر سکتا تھا، اس لیے اب مائیک ایپ خود ریکارڈ کرتی ہے (getUserMedia +
+   MediaRecorder — کوئی ٹون نہیں بجتا) اور ریکارڈنگ سیدھی Gemini کو جاتی ہے، جو
+   خود سن کر سمجھتا ہے — اردو، سندھی، ہندی یا انگریزی، جو بھی بولی جائے۔
+   باری کی حد: بولنے کے بعد ~1.4 سیکنڈ خاموشی (شروع کے ~0.5 سیکنڈ نظر انداز)،
+   زیادہ سے زیادہ 30 سیکنڈ — پھر باری خود بھیج دی جاتی ہے۔
+   ریکارڈنگ کے دوران لائیو لیول انڈیکیٹر + «🎧 سن رہا ہوں…» نظر آتا ہے۔ */
+let micStream = null;        /* اجازت ملا مائیک اسٹریم — سیشن میں زندہ رہتا ہے تاکہ بار بار اجازت نہ مانگنی پڑے */
+let recording = false;
+let recStopper = null;       /* جاری ریکارڈنگ کو باہر سے روکنے/ختم کرنے کا ہینڈل */
+
+function pickRecMime(){
+  const opts = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+  for (const o of opts){
+    try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(o)) return o; } catch(e){}
+  }
+  return '';
 }
-$('micBtn').onclick = () => {
+function micSupported(){
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+}
+async function ensureMicStream(){
+  if (micStream && micStream.getAudioTracks().some(t => t.readyState === 'live')) return micStream;
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  return micStream;
+}
+function releaseMicStream(){
+  try { if (micStream) micStream.getTracks().forEach(t => { try { t.stop(); } catch(e){} }); } catch(e){}
+  micStream = null;
+}
+function blobToB64(blob){
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => { const s = String(fr.result || ''); resolve(s.split(',')[1] || ''); };
+    fr.onerror = reject;
+    fr.readAsDataURL(blob);
+  });
+}
+/* ایک باری ریکارڈ کریں۔ واپسی: { blob, mime } یا { error: 'denied'|'unavailable'|'silence'|'stopped' }۔
+   opts: { maxMs, silenceMs, noSpeechMs } — خاموشی پر باری خود ختم، مگر یہ فیصلہ کالر کا ہے کہ آگے کیا کرنا ہے۔ */
+function recordTurn(opts){
+  opts = opts || {};
+  const maxMs = opts.maxMs || 30000, silenceMs = opts.silenceMs || 1400, noSpeechMs = opts.noSpeechMs || 7000;
+  return (async () => {
+    if (!micSupported()) return { error: 'unavailable' };
+    let stream;
+    try { stream = await ensureMicStream(); }
+    catch(e){ return { error: 'denied' }; }
+    return await new Promise(resolve => {
+      const chunks = [];
+      const mime = pickRecMime();
+      let mr = null;
+      try { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+      catch(e){ resolve({ error: 'unavailable' }); return; }
+      const usedMime = mr.mimeType || mime || 'audio/webm';
+      /* آواز کی سطح ناپنے کے لیے الگ (مقامی) آڈیو کانٹیکسٹ — پلے بیک والے سے الگ */
+      let actx = null, analyser = null, srcNode = null;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        actx = new AC();
+        srcNode = actx.createMediaStreamSource(stream);
+        analyser = actx.createAnalyser(); analyser.fftSize = 512;
+        srcNode.connect(analyser);
+      } catch(e){ analyser = null; }
+      const dataArr = new Uint8Array(analyser ? analyser.fftSize : 0);
+      const start = performance.now();
+      let lastLoud = 0, heard = false, settled = false, raf = 0;
+      recording = true;
+      $('micBtn').classList.add('listening');
+      $('levelWrap').style.display = 'block';
+      $('levelFill').style.width = '0%';
+      setStatus('🎧 سن رہا ہوں… بولیں');
+      const finish = result => {
+        if (settled) return; settled = true;
+        recording = false; recStopper = null;
+        cancelAnimationFrame(raf);
+        $('micBtn').classList.remove('listening');
+        $('levelWrap').style.display = 'none';
+        try { if (srcNode) srcNode.disconnect(); } catch(e){}
+        if (actx){ try { actx.close(); } catch(e){} }
+        mr.onstop = () => {
+          if (result && result.error){ resolve(result); return; }
+          const blob = new Blob(chunks, { type: usedMime });
+          if (!heard || !blob.size) resolve({ error: 'silence' });
+          else resolve({ blob, mime: usedMime });
+        };
+        try { mr.stop(); } catch(e){ try { mr.onstop(); } catch(e2){ resolve({ error: 'unavailable' }); } }
+      };
+      recStopper = result => finish(result || null);   /* مائیک دوبارہ دبانے سے بھیجیں؛ کال ختم سے روکیں */
+      mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      const tick = () => {
+        if (settled) return;
+        const now = performance.now();
+        let rms = 0;
+        if (analyser){
+          analyser.getByteTimeDomainData(dataArr);
+          let sum = 0;
+          for (let i = 0; i < dataArr.length; i++){ const v = (dataArr[i] - 128) / 128; sum += v * v; }
+          rms = Math.sqrt(sum / dataArr.length);
+        }
+        $('levelFill').style.width = Math.min(100, Math.round(rms * 350)) + '%';
+        if (rms > 0.025){ heard = true; lastLoud = now; }
+        const elapsed = now - start;
+        if (heard && elapsed > 500 && now - lastLoud > silenceMs) return finish(null);
+        if (!heard && elapsed > noSpeechMs) return finish({ error: 'silence' });
+        if (elapsed > maxMs) return finish(null);
+        raf = requestAnimationFrame(tick);
+      };
+      try { mr.start(250); } catch(e){ finish({ error: 'unavailable' }); return; }
+      raf = requestAnimationFrame(tick);
+    });
+  })();
+}
+
+/* ماڈل کو آواز والی باری کی ہدایت: پہلے نقل (🗣️ سطر)، پھر جواب */
+const AUDIO_TURN_INSTRUCTION =
+  '🎙️ یہ میری آواز کی ریکارڈنگ ہے — غور سے سنو۔ جواب اس ترتیب سے دو:\n' +
+  'پہلی سطر: «🗣️ » کے بعد میرے الفاظ جوں کے توں نقل کرو (جس زبان میں میں بولا ہوں، اسی میں) — اس سطر میں اس کے سوا کچھ نہ لکھو۔\n' +
+  'اس کے بعد اصل جواب دو — انہی اصولوں پر: جس زبان میں میں بولا ہوں اسی زبان میں، مختصر اور بولنے کے انداز میں۔\n' +
+  'اگر ساتھ تصویر بھی بھیجی گئی ہے تو اسے دیکھ کر جواب میں شامل کرو۔\n' +
+  'اگر آواز بالکل سمجھ نہ آئے تو پہلی سطر «🗣️ (آواز واضح نہیں)» لکھو اور جواب میں نرمی سے کہو کہ میں دوبارہ بولوں۔';
+
+/* 🗣️ سطر الگ کریں: واپسی { transcript|null, answer } — transcript null ہو تو ساری عبارت ہی جواب ہے */
+function splitTranscriptLine(full){
+  const t = (full || '').trim();
+  const nl = t.indexOf('\n');
+  const first = (nl >= 0 ? t.slice(0, nl) : t).trim();
+  if (first.indexOf('🗣️') === 0){
+    const transcript = first.replace(/^🗣️/, '').trim();
+    const answer = nl >= 0 ? t.slice(nl + 1).trim() : '';
+    return { transcript: transcript || '(آواز واضح نہیں)', answer };
+  }
+  return { transcript: null, answer: t };
+}
+
+/* آواز والی باری کا اسٹریمنگ راستہ (آڈیو کے ساتھ): نقل والی سطر مکمل ہوتے ہی
+   پہلے FIX 7 کا یقینی ایکشن-چیک (کال/میسج) نقل پر چلتا ہے — ارادہ ملے تو ماڈل کا
+   جواب روک کر ایپ کے اپنے بٹن آتے ہیں (جھوٹا «بھیج دیا» ممکن ہی نہیں)۔
+   ارادہ نہ ہو تو جواب جملہ بہ جملہ آواز میں آتا رہتا ہے۔
+   کوئی ماڈل ناکام ہو تو اگلا؛ سب ناکام ہوں تو false — کالر غیر-اسٹریمنگ راستہ لے گا۔ */
+async function askGeminiAudioStream(contents){
+  let liveEl = null, liveText = null, speaker = null;
+  let fedChars = 0, firstSeg = true;
+  function ensureLive(){
+    if (!liveEl){ liveEl = addMsg('bot', ''); liveText = liveEl.querySelector('.txt'); }
+  }
+  function pushSeg(s){
+    if (!speaker) speaker = createSpeakStream();
+    if (s.length <= 500) speaker.push(s);
+    else for (let i = 0; i < s.length; i += 500) speaker.push(s.slice(i, i + 500));
+    fedChars += s.length;
+  }
+  function feedSentence(raw){
+    let s = (raw || '').replace(/[*#_`>]/g, '').trim();
+    if (!s) return;
+    if (fedChars >= 500) return;
+    if (firstSeg){
+      firstSeg = false;
+      if (s.length > 90){
+        const cut = findClauseCut(s, 90);
+        if (cut > 0){ pushSeg(s.slice(0, cut).trim()); s = s.slice(cut).trim(); if (!s) return; }
+      }
+    }
+    pushSeg(s);
+  }
+  async function cleanup(){
+    if (speaker){ const sp = speaker; speaker = null; sp.abort(); await Promise.race([sp.promise, sleep(600)]); }
+    if (liveEl){ liveEl.remove(); liveEl = null; liveText = null; }
+  }
+  for (const model of voiceChatChain()){
+    let rawAll = '', answerFull = '', ansPending = '', transcriptDone = false;
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt(true) }] },
+          contents: contents,
+          generationConfig: { maxOutputTokens: 4096, temperature: 0.7 }
+        })
+      });
+      if (!res.ok || !res.body) throw new Error('stream HTTP ' + res.status);
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let sseBuf = '', streamDone = false;
+      while (!streamDone){
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        sseBuf += dec.decode(chunk.value, { stream: true });
+        let nl;
+        while ((nl = sseBuf.indexOf('\n')) >= 0){
+          const line = sseBuf.slice(0, nl).trim();
+          sseBuf = sseBuf.slice(nl + 1);
+          if (line.indexOf('data:') !== 0) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          let obj = null;
+          try { obj = JSON.parse(payload); } catch(e){ continue; }
+          const parts = (obj.candidates && obj.candidates[0] && obj.candidates[0].content && obj.candidates[0].content.parts) || [];
+          const txt = parts.map(p => p.text || '').join('');
+          if (!txt) continue;
+          rawAll += txt;
+          if (!transcriptDone){
+            /* نقل والی سطر ابھی مکمل نہیں — اگلے ٹکڑے کا انتظار (سطر کے آخر کا \n چاہیے) */
+            if (rawAll.indexOf('\n') < 0) continue;
+            const sp = splitTranscriptLine(rawAll);
+            if (sp.transcript === null){
+              /* ماڈل نے 🗣️ سطر نہیں دی — ساری عبارت جواب ہے */
+              addMsg('user', '🎤 (آواز کا پیغام)');
+              pushHistory('user', '🎤 (آواز کا پیغام)');
+              answerFull = rawAll; ansPending = rawAll;
+            } else {
+              addMsg('user', sp.transcript);
+              /* FIX 7: یقینی ایکشن-چیک — ارادہ ملے تو ماڈل کا جواب بالکل روک دیں */
+              const handled = await detectAction(sp.transcript);
+              if (handled){ try { await reader.cancel(); } catch(e){} return true; }
+              pushHistory('user', sp.transcript);
+              answerFull = sp.answer; ansPending = sp.answer;
+            }
+            transcriptDone = true;
+          } else {
+            answerFull += txt; ansPending += txt;
+          }
+          ensureLive();
+          if (liveText) liveText.textContent = answerFull.trim();
+          chatEl.scrollTop = chatEl.scrollHeight;
+          const ex = extractStreamSentences(ansPending);
+          ansPending = ex.rest;
+          ex.sentences.forEach(feedSentence);
+        }
+      }
+      if (!transcriptDone){
+        /* پورا جواب ایک ہی سطر میں آیا — نقل/جواب اب الگ کریں */
+        const sp = splitTranscriptLine(rawAll);
+        if (!sp.transcript && !sp.answer) throw new Error('خالی جواب (' + model + ')');
+        if (sp.transcript === null){
+          addMsg('user', '🎤 (آواز کا پیغام)');
+          pushHistory('user', '🎤 (آواز کا پیغام)');
+          answerFull = sp.answer; ansPending = sp.answer;
+        } else {
+          addMsg('user', sp.transcript);
+          const handled = await detectAction(sp.transcript);
+          if (handled) return true;
+          pushHistory('user', sp.transcript);
+          answerFull = sp.answer; ansPending = sp.answer;
+        }
+        transcriptDone = true;
+        if (ansPending.trim()){
+          ensureLive();
+          if (liveText) liveText.textContent = answerFull.trim();
+          const ex = extractStreamSentences(ansPending);
+          ansPending = ex.rest;
+          ex.sentences.forEach(feedSentence);
+        }
+      }
+      const reply = answerFull.trim();
+      if (!reply) throw new Error('خالی جواب (' + model + ')');
+      if (ansPending.trim()) feedSentence(ansPending);
+      lastChatOk = model; LS.set('za_chat_ok', model);
+      convoLang = detectLang(reply);
+      setStatus('');
+      pushHistory('model', reply);
+      ensureLive();
+      if (liveText) liveText.textContent = reply;
+      if (liveEl && reply) liveEl.appendChild(makeCopyBtn(reply));
+      chatEl.scrollTop = chatEl.scrollHeight;
+      if (speaker){
+        const spk = speaker; speaker = null;
+        spk.finish();
+        await spk.promise;
+      } else if (reply.length > 500){
+        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «کاپی» بٹن سے جہاں چاہیں لے جائیں۔');
+      } else {
+        await speak(reply);
+      }
+      return true;
+    } catch(e){
+      await cleanup();
+      fedChars = 0; firstSeg = true;
+    }
+  }
+  return false;
+}
+
+/* آواز والی باری — غیر-اسٹریمنگ فال بیک (سارے اسٹریم ماڈل ناکام ہوں تو) */
+async function askGeminiAudioFallback(contents){
+  for (const model of voiceChatChain()){
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt(true) }] },
+          contents: contents,
+          generationConfig: { maxOutputTokens: 4096, temperature: 0.7 }
+        })
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
+      const full = parts.map(p => p.text || '').join('').trim();
+      if (!full) continue;
+      lastChatOk = model; LS.set('za_chat_ok', model);
+      const sp = splitTranscriptLine(full);
+      if (sp.transcript === null){
+        addMsg('user', '🎤 (آواز کا پیغام)');
+        pushHistory('user', '🎤 (آواز کا پیغام)');
+      } else {
+        addMsg('user', sp.transcript);
+        const handled = await detectAction(sp.transcript);
+        if (handled) return;
+        pushHistory('user', sp.transcript);
+      }
+      const reply = sp.answer.trim();
+      convoLang = detectLang(reply || sp.transcript || '');
+      setStatus('');
+      if (!reply){ addMsg('bot', 'معذرت زاہد بھائی، جواب نہیں بن سکا — دوبارہ بول کر کوشش کریں۔'); return; }
+      pushHistory('model', reply);
+      addMsg('bot', reply);
+      if (reply.length > 500){
+        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «کاپی» بٹن سے جہاں چاہیں لے جائیں۔');
+      } else {
+        await speak(reply);
+      }
+      return;
+    } catch(e){ /* اگلا ماڈل آزمائیں */ }
+  }
+  setStatus('');
+  addMsg('bot', 'رابطے میں مسئلہ آیا ہے۔ نیٹ چیک کر کے دوبارہ کوشش کریں۔');
+}
+
+/* ایک ریکارڈ شدہ باری مکمل کریں: اقرار → آڈیو (+ زیرِ التواء تصویر ہو تو وہ بھی) ماڈل کو → جواب */
+async function handleAudioTurn(blob, mime){
+  if (!apiKey){
+    addMsg('bot', 'زاہد بھائی، پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں — ایک ہی بار ڈالنی ہے، پھر میں بات شروع کر دوں گا۔');
+    openSettings();
+    return;
+  }
+  setStatus('✓ سن لیا — جواب آ رہا ہے…');
+  await instantAckWait();
+  let b64 = '';
+  try { b64 = await blobToB64(blob); } catch(e){}
+  if (!b64){ addMsg('bot', 'آواز تیار نہیں ہو سکی — دوبارہ مائیک دبا کر بولیں۔'); return; }
+  const parts = [{ text: AUDIO_TURN_INSTRUCTION }, { inline_data: { mime_type: mime, data: b64 } }];
+  if (pendingImage){
+    const img = pendingImage; pendingImage = null; updateAttachUI();
+    addMsg('user', '📷 تصویر ساتھ بھیجی');
+    parts.push({ inline_data: { mime_type: img.mime, data: img.b64 } });
+  }
+  const contents = history.slice(-20).map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+  contents.push({ role: 'user', parts });
+  setStatus('🤔 سوچ رہا ہوں…');
+  try { if (await askGeminiAudioStream(contents)) return; } catch(e){}
+  setStatus('🤔 سوچ رہا ہوں…');
+  await askGeminiAudioFallback(contents);
+}
+
+/* مائیک بٹن: ایک بار دبائیں → ریکارڈنگ شروع؛ بولنا ختم (خاموشی) ہو تو باری خود جائے گی؛
+   ریکارڈنگ کے دوران دوبارہ دبائیں تو اسی وقت بھیج دیں۔ کوئی براؤزر پہچان نہیں — گھنٹی نہیں بجتی۔ */
+$('micBtn').onclick = async () => {
   if (callMode){ setStatus('📞 کال موڈ چل رہا ہے — ختم کرنے کے لیے «📵 کال ختم کریں» دبائیں'); return; }
-  if (!recog) recog = setupRecognition();
-  if (!recog){ setStatus('اس براؤزر میں آواز کی سہولت نہیں — Chrome میں کھولیں۔'); return; }
-  if (listening){ try { recog.stop(); } catch(e){} return; }
-  try {
-    stopSpeaking();
-    recog.lang = recogLang();
-    recog.start(); listening = true;
-    $('micBtn').classList.add('listening');
-    setStatus('🎧 سن رہا ہوں… بولیں');
-  } catch(e){}
+  if (recording){ if (recStopper) recStopper(null); return; }
+  if (!micSupported()){ setStatus('اس براؤزر میں آواز ریکارڈنگ کی سہولت نہیں — Chrome میں کھولیں، یا لکھ کر بھیجیں۔'); return; }
+  stopSpeaking();
+  const rec = await recordTurn({ maxMs: 30000, silenceMs: 1400, noSpeechMs: 7000 });
+  if (rec.error === 'denied'){ setStatus(''); addMsg('bot', '🎤 مائیک کی اجازت درکار ہے — براؤزر میں مائیک کی اجازت دے کر دوبارہ مائیک دبائیں۔'); return; }
+  if (rec.error === 'unavailable'){ setStatus('اس براؤزر میں آواز ریکارڈنگ کی سہولت نہیں — Chrome میں کھولیں، یا لکھ کر بھیجیں۔'); return; }
+  if (rec.error || !rec.blob){ setStatus('آواز سمجھ نہیں آئی، دوبارہ کوشش کریں۔'); return; }
+  setStatus('');
+  await handleAudioTurn(rec.blob, rec.mime);
 };
 
 /* ============ 📞 کال موڈ (Call Mode) ============
-   ایک بار «کال موڈ» دبائیں — پھر لوپ چلتا ہے: سنیں → جواب (آواز سمیت) →
-   آواز ختم ہوتے ہی خود دوبارہ سنیں۔ یہ سلسلہ فون کال کی طرح چلتا رہتا ہے
+   ایک بار «📞 کال موڈ» دبائیں — پھر لوپ چلتا ہے: ریکارڈ کریں → جواب (آواز سمیت) →
+   آواز ختم ہوتے ہی خود دوبارہ ریکارڈ کریں۔ یہ سلسلہ فون کال کی طرح چلتا رہتا ہے
    اور خود کبھی نہیں کٹتا: خاموشی ہو، کچھ سمجھ نہ آئے، یا نیٹ/آواز کی عارضی
    خرابی آئے — ہر صورت میں تھوڑا رک کر دوبارہ سننا شروع ہو جاتا ہے۔
    کال موڈ صرف دو صورتوں میں بند ہوتا ہے: زاہد بھائی خود «📵 کال ختم کریں»
    دبائیں، یا مائیک کی اجازت ہی نہ ہو (تب صاف پیغام آتا ہے)۔
    بولتے وقت مائیک ہرگز نہیں چلتا، تاکہ اسسٹنٹ اپنی آواز خود نہ سن لے۔ */
 let callMode = false;
-let callRecog = null;
-let callListenResolve = null;
-let callForceUrdu = false;   /* زبان کی پہچان ناکام ہو تو اردو مائیک پر واپس */
-let callIdleStreak = 0;      /* لگاتار خاموش ری-اسٹارٹس — 3 کے بعد وقفہ لمبا (ٹون کم بجے) */
 
 function updateCallUI(){
-  $('callBtn').style.display = callMode ? 'none' : 'block';
-  $('callStopBtn').style.display = callMode ? 'block' : 'none';
+  $('callBtn').style.display = callMode ? 'none' : '';
+  $('callStopBtn').style.display = callMode ? '' : 'none';
   $('micBtn').style.opacity = callMode ? '0.45' : '1';
-}
-function callListenOnce(){
-  return new Promise(resolve => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ resolve('error:norecog'); return; }
-    const r = new SR();
-    callRecog = r; callListenResolve = resolve;
-    let settled = false;
-    const done = v => {
-      if (settled) return; settled = true;
-      if (callListenResolve === resolve) callListenResolve = null;
-      try { r.stop(); } catch(e){}
-      resolve(v);
-    };
-    try { r.lang = callForceUrdu ? 'ur-PK' : recogLang(); } catch(e){}
-    /* continuous = true: ایک ہی سیشن جتنی دیر چل سکے زندہ رہے — Chrome کا اسٹارٹ-ٹون
-       ہر ری-اسٹارٹ پر بجتا ہے اور صفحہ اسے بند نہیں کر سکتا، اس لیے خاموشی پر
-       سیشن بار بار توڑنا ہی کم کر دیا ہے؛ ٹون صرف اتنا کم ہو سکتا ہے، ختم نہیں۔ */
-    r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
-    r.onresult = e => {
-      const last = e.results[e.results.length - 1];
-      const t = ((last && last[0] && last[0].transcript) || '').trim();
-      done(t ? { type: 'speech', text: t } : 'silence');
-    };
-    r.onerror = e => {
-      const code = (e && e.error) || 'unknown';
-      if (code === 'not-allowed' || code === 'service-not-allowed') done('error:not-allowed');
-      else if (code === 'language-not-supported'){ callForceUrdu = true; done('silence'); }
-      else done('silence');   /* no-speech / aborted / network وغیرہ — کال موڈ جاری، دوبارہ سنیں */
-    };
-    r.onend = () => { setTimeout(() => done('silence'), 60); };
-    try { r.start(); } catch(e){ done('error:start'); }
-  });
 }
 async function callLoop(){
   while (callMode){
     setStatus('📞 کال موڈ — 🎧 سن رہا ہوں… بولیں');
-    $('micBtn').classList.add('listening');
-    const res = await callListenOnce();
-    $('micBtn').classList.remove('listening');
+    const rec = await recordTurn({ maxMs: 30000, silenceMs: 1400, noSpeechMs: 12000 });
     if (!callMode) break;
-    if (res && res.type === 'speech'){
-      callIdleStreak = 0;
-      setStatus('🤔 سوچ رہا ہوں…');
-      /* جواب/آواز کی خرابی چیٹ میں آ جاتی ہے — کال موڈ اس سے بند نہیں ہوتا۔
-         گونج سے بچاؤ: handleUserText جواب کی آواز مکمل ہونے تک رکتا ہے، اس کے بعد
-         بھی کسی پسِ پردہ آواز کا انتظار + 300ms کا وقفہ — مائیک تبھی کھلتا ہے
-         جب آواز پوری طرح ختم ہو چکی ہو، تاکہ اسسٹنٹ اپنی آواز خود نہ سن لے۔ */
-      try { await handleUserText(res.text, true); } catch(e){}
-      await waitSpeechIdle();
-      await sleep(300);
-    } else if (res === 'error:not-allowed'){
-      /* واحد خودکار اختتام: مائیک کی اجازت ہی نہ ہو */
+    if (rec.error === 'denied' || rec.error === 'unavailable'){
+      /* واحد خودکار اختتام: مائیک کی اجازت/سہولت ہی نہ ہو */
+      const denied = rec.error === 'denied';
       endCallMode();
-      addMsg('bot', '📞 کال موڈ بند ہو گیا: مائیک کی اجازت درکار ہے — براؤزر میں مائیک کی اجازت دے کر کال موڈ دوبارہ دبائیں۔');
+      addMsg('bot', denied
+        ? '📞 کال موڈ بند ہو گیا: مائیک کی اجازت درکار ہے — براؤزر میں مائیک کی اجازت دے کر کال موڈ دوبارہ دبائیں۔'
+        : '📞 کال موڈ بند ہو گیا: اس براؤزر میں آواز ریکارڈنگ کی سہولت نہیں — Chrome میں کھولیں۔');
       break;
-    } else {
-      /* خاموشی، خالی نتیجہ یا کوئی بھی عارضی خرابی — کال موڈ خود بند نہیں ہوگا؛
-         تھوڑا رک کر دوبارہ سننا شروع کریں (جب تک زاہد بھائی خود نہ کاٹیں)۔
-         لگاتار 3 خاموش ری-اسٹارٹس کے بعد وقفہ 2.5 سیکنڈ — ری-اسٹارٹ کم ہوں گے
-         تو Chrome کا اسٹارٹ-ٹون بھی کم بجے گا (کال پھر بھی خود نہیں کٹے گی)۔ */
-      callIdleStreak++;
-      setStatus('📞 کال موڈ — 🎧 سن رہا ہوں… بولیں');
-      await sleep(callIdleStreak >= 3 ? 2500 : 600);
     }
+    if (rec.error || !rec.blob){
+      /* خاموشی یا خالی باری — کال موڈ خود بند نہیں ہوگا؛ تھوڑا رک کر دوبارہ سنیں */
+      setStatus('📞 کال موڈ — 🎧 سن رہا ہوں… بولیں');
+      await sleep(400);
+      continue;
+    }
+    /* جواب/آواز کی خرابی چیٹ میں آ جاتی ہے — کال موڈ اس سے بند نہیں ہوتا۔
+       گونج سے بچاؤ: handleAudioTurn جواب کی آواز مکمل ہونے تک رکتا ہے، اس کے بعد
+       بھی کسی پسِ پردہ آواز کا انتظار + 300ms کا وقفہ — مائیک تبھی کھلتا ہے
+       جب آواز پوری طرح ختم ہو چکی ہو، تاکہ اسسٹنٹ اپنی آواز خود نہ سن لے۔ */
+    try { await handleAudioTurn(rec.blob, rec.mime); } catch(e){}
+    await waitSpeechIdle();
+    await sleep(300);
   }
 }
 function startCallMode(){
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR){ setStatus('اس براؤزر میں آواز کی سہولت نہیں — Chrome میں کھولیں۔'); return; }
+  if (!micSupported()){ setStatus('اس براؤزر میں آواز ریکارڈنگ کی سہولت نہیں — Chrome میں کھولیں۔'); return; }
   if (!apiKey){ addMsg('bot', 'زاہد بھائی، کال موڈ سے پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں۔'); openSettings(); return; }
-  try { if (recog && listening){ recog.stop(); } } catch(e){}
+  if (recording){ if (recStopper) recStopper({ error: 'stopped' }); }
   stopSpeaking();
   callMode = true;
   updateCallUI();
@@ -1429,11 +1714,11 @@ function startCallMode(){
 }
 function endCallMode(){
   callMode = false;
-  if (callListenResolve){ const r = callListenResolve; callListenResolve = null; r('stopped'); }
-  try { if (callRecog) callRecog.abort(); } catch(e){}
-  callRecog = null;
+  if (recording && recStopper) recStopper({ error: 'stopped' });
+  releaseMicStream();
   stopSpeaking();
   $('micBtn').classList.remove('listening');
+  $('levelWrap').style.display = 'none';
   updateCallUI();
   setStatus('');
 }
