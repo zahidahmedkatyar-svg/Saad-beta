@@ -37,6 +37,8 @@
   .msg.bot  { background:#f4f4f4; align-self: flex-end;   border-bottom-left-radius: 4px; border:1px solid #dddddd; }
   .msg img { max-width: 100%; border-radius: 12px; display:block; margin-top:6px; }
   .msg .who { font-size: 12px; color:#666666; margin-bottom: 4px; }
+  .msg .txt { text-align: start; }
+  #textIn, #cName, #nameIn { text-align: start; }
   .copy-btn {
     margin-top: 8px; background:#e8e8e8; color:#111111; border:1px solid #c9c9c9;
     border-radius: 999px; padding: 6px 14px; font-size: 14px; cursor: pointer;
@@ -132,7 +134,7 @@
   <div class="row">
     <button class="round-btn" id="attachBtn" title="تصویر بھیجیں — گیلری سے چنیں">＋</button>
     <input type="file" id="fileIn" accept="image/*" hidden>
-    <input id="textIn" type="text" placeholder="یہاں لکھیں یا مائیک دبائیں…" autocomplete="off">
+    <input id="textIn" type="text" dir="auto" placeholder="یہاں لکھیں یا مائیک دبائیں…" autocomplete="off">
     <button class="round-btn" id="imgBtn" title="تصویر بنائیں">🖼️</button>
     <button class="round-btn" id="micBtn" title="بولیں">🎤</button>
     <button class="round-btn" id="sendBtn" title="بھیجیں">➤</button>
@@ -154,7 +156,7 @@
     <div class="hint">Key یہاں ڈال کر «محفوظ کریں» دبائیں۔ یہ key کسی سرور پر نہیں جاتی — صرف آپ کے اسی فون کے براؤزر میں رہتی ہے۔</div>
 
     <label>اسسٹنٹ کا نام (جس نام سے آپ اسے بلائیں گے)</label>
-    <input id="nameIn" type="text" placeholder="سعد بیٹا">
+    <input id="nameIn" type="text" dir="auto" placeholder="سعد بیٹا">
 
     <label>زبان — جواب کی طے شدہ زبان (اصل اصول: جواب ہمیشہ آپ کی اپنی زبان میں)</label>
     <select id="langSel">
@@ -188,7 +190,7 @@
     <div class="hint">جسے کال/میسج کرنا ہو اس کا نام اور نمبر یہاں شامل کریں۔ نمبر اس طرح لکھیں: 03001234567</div>
     <div id="contactList"></div>
     <div class="addrow">
-      <input id="cName" type="text" placeholder="نام — مثلاً احمد">
+      <input id="cName" type="text" dir="auto" placeholder="نام — مثلاً احمد">
       <input id="cPhone" type="tel" placeholder="نمبر" dir="ltr">
       <button id="addContact">شامل کریں</button>
     </div>
@@ -320,7 +322,7 @@ function addMsg(role, text, opts){
   if (role !== 'user'){
     const w = document.createElement('div'); w.className = 'who'; w.textContent = assistantName(); d.appendChild(w);
   }
-  const t = document.createElement('div'); t.className = 'txt'; t.textContent = text || ''; d.appendChild(t);
+  const t = document.createElement('div'); t.className = 'txt'; t.setAttribute('dir', 'auto'); t.textContent = text || ''; d.appendChild(t);
   if (role !== 'user' && text){
     d.appendChild(makeCopyBtn(text));
   }
