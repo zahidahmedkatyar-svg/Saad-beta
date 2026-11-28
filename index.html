@@ -308,6 +308,7 @@ function systemPrompt(forVoice){
     'جواب مختصر، سادہ اور بولنے کے انداز میں دو — لمبی فہرستیں اور مشکل الفاظ نہیں۔ آواز والی گفتگو میں جواب صرف 2 سے 4 چھوٹے جملوں میں دو تاکہ آواز جلدی آئے؛ تفصیل صرف اس وقت دو جب زاہد بھائی خود تفصیل، لمبا جواب یا اسکرپٹ مانگیں۔ ' +
     'جب زاہد بھائی تمہیں نام لے کر بلائیں (مثلاً «اے ' + assistantName() + '») تو خوش اخلاقی سے جواب دو۔ ' +
     'تم کال کرنے، واٹس ایپ میسج بھیجنے اور تصویر بنانے میں بھی مدد کرتے ہو — یہ کام ایپ خود کرتی ہے، تم بس بات چیت کرو۔ ' +
+    'تصویر کا قاعدہ: تم خود تصویر نہیں بنا سکتے، اور یہ بھی کبھی نہ کہو کہ تمہارے پاس تصویر بنانے کا سسٹم نہیں ہے — تصویر ایپ بناتی ہے اور اسی چیٹ میں لگاتی ہے۔ اگر تصویر کی کوئی درخواست تم تک پہنچے تو مختصر رہنمائی دو: «یوں کہیں: تصویر بناؤ: (جو بنوانا ہے) — یا نیچے 🖼️ بٹن سے؛ تصویر اسی چیٹ میں آ جائے گی»۔ تصویر بن جانے کا جھوٹا دعویٰ کبھی نہ کرو۔ ' +
     'تمہارا ایک بڑا کام ویڈیو اسکرپٹ لکھنا ہے: جب زاہد بھائی کوئی موضوع (ٹاپک) دیں اور اسکرپٹ مانگیں تو خلاصہ یا خاکہ مت دو — ' +
     'مکمل یوٹیوب اسکرپٹ لکھو: سب سے پہلے ایک مضبوط ہُک (پہلی چند سطریں ایسی کہ سننے والا رک جائے)، پھر پوری ویڈیو کا بولا جانے والا مکمل اسکرپٹ ' +
     'اسی زبان میں جس میں زاہد بھائی نے موضوع دیا ہے (اردو / سندھی عربی رسم الخط / ہندی / انگریزی English)، سادہ زبان، چھوٹے فقروں اور بات چیت کے انداز میں، آخر تک مکمل۔ اسکرپٹ آدھا مت چھوڑو۔ ' +
@@ -1146,23 +1147,58 @@ function renderContactList(){
   });
 }
 
+/* تصویر کی درخواست کی پہچان — چاروں زبانوں/رسم الخط میں (FIX ROUND 11)۔
+   واپسی: null = تصویر کی درخواست نہیں؛ '' = درخواست ہے مگر صاف تفصیل خالی
+   (اصل متن ہی prompt بنے گا)؛ ورنہ صاف کی ہوئی تفصیل۔
+   صرف تخلیق کے فعل (بنا/چاہیے/دکھا…) + تصویر کے لفظ پر پکڑتا ہے — «یہ تصویر
+   کس کی ہے؟» یا «تصویر دیکھ کر بتاؤ» جیسے جملے نہیں پکڑتا۔
+   (پرانی صورت صرف اردو رسم الخط پکڑتی تھی — رومن اردو/انگریزی/ہندی کی درخواستیں
+   ماڈل کے پاس چلی جاتی تھیں اور وہ «میرے پاس سسٹم نہیں» کہہ دیتا تھا۔) */
+function matchImageIntent(raw){
+  const text = (raw || '').trim();
+  if (!text) return null;
+  /* --- اردو/سندھی (عربی رسم الخط) --- */
+  if (/تصویر|فوٹو|عکس|پینٹنگ/.test(text) && /بنا|چاہیے|دکھا/.test(text)){
+    return text
+      .replace(/تصویر|فوٹو|عکس|پینٹنگ/g, ' ')
+      .replace(/بناؤ|بنا دو|بنائیں|بنا کر|بنا/g, ' ')
+      .replace(/چاہیے|دکھاؤ|دکھا دو|دکھائیں|دکھا/g, ' ')
+      .replace(/[:：،,۔\-]/g, ' ')
+      .replace(/^(ایک|مجھے|میری|میرے لیے|میرے|ذرا|پلیز|براہ کرم)\s+/, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+  /* --- ہندی (دیوناگری) --- */
+  if (/तस्वीर|फोटो|छवि|पेंटिंग/.test(text) && /बना|चाहिए|दिखा/.test(text)){
+    return text
+      .replace(/तस्वीर|फोटो|छवि|पेंटिंग/g, ' ')
+      .replace(/बनाओ|बना दो|बनाइए|बना/g, ' ')
+      .replace(/चाहिए|दिखाओ|दिखा दो|दिखा/g, ' ')
+      .replace(/[:：,।\-]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  /* --- رومن اردو / انگریزی --- */
+  if (/\b(tasveer|tasvir|tasweer|photo|picture|image|pic|drawing|painting)\b/i.test(text) &&
+      /\b(banao|bana|banaa|chahiye|dikhao|draw|make|generate|create)\b/i.test(text)){
+    return text
+      .replace(/\b(tasveer|tasvir|tasweer|photo|picture|image|pic|drawing|painting)\b/gi, ' ')
+      .replace(/\b(bana do|banao|bana|banaa|chahiye|dikhao|draw|make|generate|create)\b/gi, ' ')
+      .replace(/\b(mere liye|for me|ek|ik|a|an|the|please|zara|mujhe)\b/gi, ' ')
+      .replace(/[:,\-]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  return null;
+}
+
 /* Intent detection: returns true if handled locally (call / message / image).
    async ہے تاکہ کال موڈ میں جواب کی آواز مکمل ہونے کا انتظار ہو سکے۔ */
 async function detectAction(raw){
   const text = (raw || '').trim();
   if (!text) return false;
 
-  /* --- Image: «تصویر بناؤ: …» --- */
-  const imgMatch = text.match(/تصویر|فوٹو|عکس/);
-  const imgVerb  = text.match(/بناؤ|بنا دو|بنائیں|بنا|چاہیے/);
-  if (imgMatch && imgVerb){
-    let prompt = text
-      .replace(/تصویر|فوٹو|عکس/g, ' ')
-      .replace(/بناؤ|بنا دو|بنائیں|بنا/g, ' ')
-      .replace(/[:：-]/g, ' ')
-      .trim();
-    if (!prompt) prompt = text;
-    generateImage(prompt);
+  /* --- Image: چاروں زبانوں میں پہچان (FIX ROUND 11) --- */
+  const imgPrompt = matchImageIntent(text);
+  if (imgPrompt !== null){
+    generateImage(imgPrompt || text);
     return true;
   }
 
@@ -1270,34 +1306,44 @@ async function detectAction(raw){
 }
 
 /* ============ Image generation (Pollinations, free) ============ */
+/* آخری بنی تصویر کا ریکارڈ — Live ٹول اور نقل والی پہچان ایک ہی درخواست پر
+   دوہری تصویر نہ بنائیں (FIX ROUND 11) */
+let lastImgGen = { prompt: '', at: 0 };
+function pollinationsUrl(prompt){
+  const seed = Math.floor(Math.random() * 999999);
+  return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
+         '?width=1024&height=1024&nologo=true&seed=' + seed;
+}
+/* تصویر لوڈ کریں — 30 سیکنڈ کی حد کے ساتھ (FIX ROUND 8 کا اصول):
+   سست نیٹ پر «بن رہی ہے» ہمیشہ کے لیے نہیں اٹکتی */
+function loadImageUrl(url){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    let done = false;
+    const to = setTimeout(() => { if (!done){ done = true; reject(new Error('timeout')); } }, 30000);
+    img.onload = () => { if (!done){ done = true; clearTimeout(to); resolve(url); } };
+    img.onerror = () => { if (!done){ done = true; clearTimeout(to); reject(new Error('load')); } };
+    img.src = url;
+  });
+}
 function generateImage(prompt){
   pushHistory('user', 'تصویر بناؤ: ' + prompt);
+  lastImgGen = { prompt: prompt, at: Date.now() };
   setStatus('🖼️ تصویر بن رہی ہے…');
-  const seed = Math.floor(Math.random() * 999999);
-  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
-              '?width=1024&height=1024&nologo=true&seed=' + seed;
-  const img = new Image();
-  let imgDone = false;
-  /* تصویر کی لوڈ پر بھی وقت کی حد (FIX ROUND 8) — سست نیٹ پر «بن رہی ہے» ہمیشہ کے لیے نہیں اٹکتی */
-  const imgTimer = setTimeout(() => {
-    if (imgDone) return; imgDone = true;
-    setStatus('');
-    addMsg('bot', 'معذرت، تصویر وقت پر نہیں بن سکی — نیٹ سست لگ رہا ہے، دوبارہ کوشش کریں۔');
-  }, 30000);
-  img.onload = () => {
-    if (imgDone) return; imgDone = true; clearTimeout(imgTimer);
+  const url = pollinationsUrl(prompt);
+  loadImageUrl(url).then(() => {
     setStatus('');
     addMsg('bot', 'یہ رہی تصویر:', { img: url });
     history.push({ role: 'model', text: 'تصویر بنا دی: ' + prompt, img: url }); saveHistory();
-    speak('تصویر تیار ہے۔');
-  };
-  img.onerror = () => {
-    if (imgDone) return; imgDone = true; clearTimeout(imgTimer);
+    if (!liveOn) speak('تصویر تیار ہے۔');   /* Live جاری ہو تو اس کی اپنی آواز کافی ہے */
+  }).catch(e => {
     setStatus('');
-    addMsg('bot', 'معذرت، تصویر نہیں بن سکی۔ نیٹ چیک کر کے دوبارہ کوشش کریں۔');
-    speak('تصویر نہیں بن سکی۔');
-  };
-  img.src = url;
+    if (e && e.message === 'timeout')
+      addMsg('bot', 'معذرت، تصویر وقت پر نہیں بن سکی — نیٹ سست لگ رہا ہے، دوبارہ کوشش کریں۔');
+    else
+      addMsg('bot', 'معذرت، تصویر نہیں بن سکی۔ نیٹ چیک کر کے دوبارہ کوشش کریں۔');
+    if (!liveOn) speak('تصویر نہیں بن سکی۔');
+  });
 }
 
 /* ============ Gemini chat ============ */
@@ -2201,7 +2247,8 @@ function liveSystemPrompt(){
   return systemPrompt(true) +
     ' تم اس وقت Live آواز کال پر ہو — جواب ہمیشہ بہت مختصر رکھو: ایک سے تین چھوٹے جملے، بالکل فون پر بات چیت جیسے۔ فہرستیں اور لمبی وضاحت Live کال میں مت دو۔' +
     ' اسکرپٹ یا لمبی تفصیل مانگی جائے تو مختصراً بتا کر کہو: «پورا اسکرپٹ لکھ کر دینے کے لیے Live ختم کر کے مائیک سے یا لکھ کر مانگ لیں — وہاں پورا متن اسکرین پر آئے گا اور کاپی بھی ہو سکے گا۔»' +
-    ' کال یا واٹس ایپ میسج کی درخواست آئے تو صرف اتنا کہو: «ٹھیک ہے — بٹن نیچے آ رہا ہے، وہیں سے کال/میسج ہوگا» — اس سے زیادہ اس موضوع پر مت بولو، اور کبھی یہ مت کہو کہ کال یا میسج ہو گیا یا بھیج دیا۔';
+    ' کال یا واٹس ایپ میسج کی درخواست آئے تو صرف اتنا کہو: «ٹھیک ہے — بٹن نیچے آ رہا ہے، وہیں سے کال/میسج ہوگا» — اس سے زیادہ اس موضوع پر مت بولو، اور کبھی یہ مت کہو کہ کال یا میسج ہو گیا یا بھیج دیا۔' +
+    ' تصویر کی درخواست آئے تو generate_image ٹول ضرور استعمال کرو — تصویر بنانے کا نظام ایپ میں موجود ہے اور ٹول اسی کا راستہ ہے۔ ٹول کے جواب سے پہلے تصویر بن جانے کا دعویٰ ہرگز نہ کرو، اور یہ بھی کبھی نہ کہو کہ تمہارے پاس تصویر کا سسٹم نہیں ہے۔';
 }
 async function startLiveMode(){
   if (liveOn) return;
@@ -2350,7 +2397,11 @@ function connectLive(){
       outputAudioTranscription: {},
       sessionResumption: liveHandle ? { handle: liveHandle } : {},
       contextWindowCompression: { slidingWindow: {} },
-      realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 250, silenceDurationMs: 1400 } }
+      realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 250, silenceDurationMs: 1400 } },
+      /* 🖼️ تصویر کا ٹول (FIX ROUND 11): Live میں ماڈل کے پاس پہلے کوئی ٹول نہیں تھا —
+         تصویر مانگنے پر وہ «میرے پاس سسٹم نہیں» کہہ دیتا تھا۔ اب ٹول کال آئے گی،
+         ایپ Pollinations سے تصویر بنا کر چیٹ میں لگائے گی اور سچا جواب واپس جائے گا۔ */
+      tools: [{ functionDeclarations: [{ name: 'generate_image', description: 'زاہد بھائی کے کہنے پر نئی تصویر بناتا ہے — بنی ہوئی تصویر چیٹ میں نظر آئے گی۔ جب بھی وہ تصویر/فوٹو بنانے کو کہیں تو یہ ٹول ضرور استعمال کرو؛ خود تصویر بنانے کا دعویٰ کبھی نہ کرو۔', parameters: { type: 'OBJECT', properties: { prompt: { type: 'STRING', description: 'تصویر کی تفصیل — انگریزی میں لکھو تو نتیجہ بہتر آتا ہے (مثلاً: a lion in a green jungle, golden light)' } }, required: ['prompt'] } }] }]
     };
     try { ws.send(JSON.stringify({ setup })); } catch(e){}
   };
@@ -2399,6 +2450,43 @@ function liveFallback(reason){
   addMsg('bot', '⚠️ Live موڈ ابھی نہیں چل سکا (' + reason + ') — جھوٹی تسلی نہیں دوں گا۔ بات چیت عام 📞 کال موڈ میں جاری رکھتے ہیں، وہ پہلے کی طرح چلتا رہے گا۔');
   startCallMode();
 }
+/* Live ٹول کال (FIX ROUND 11): generate_image — وہی Pollinations راستہ جو عام
+   چیٹ کا ہے؛ تصویر چیٹ میں لگتی ہے اور ماڈل کو سچا نتیجہ واپس جاتا ہے تاکہ وہ
+   تصدیق صرف تب کرے جب تصویر واقعی آ گئی ہو۔ نقل والی detectAction پہچان پہلے
+   ہی یہی تصویر بنا چکی ہو (30 سیکنڈ کے اندر، وہی تفصیل) تو دوہری نہیں بنتی۔ */
+async function handleLiveToolCall(calls, ws){
+  const responses = [];
+  for (const fc of calls){
+    if (!fc) continue;
+    if (fc.name !== 'generate_image'){
+      responses.push({ id: fc.id, name: fc.name, response: { result: 'یہ ٹول دستیاب نہیں ہے' } });
+      continue;
+    }
+    const prompt = ((fc.args && fc.args.prompt) || '').trim();
+    if (!prompt){
+      responses.push({ id: fc.id, name: fc.name, response: { result: 'تفصیل خالی تھی — تصویر نہیں بنی۔ زاہد بھائی سے کہو کہ بتائیں کیا بنوانا ہے' } });
+      continue;
+    }
+    if (lastImgGen.prompt === prompt && Date.now() - lastImgGen.at < 30000){
+      responses.push({ id: fc.id, name: fc.name, response: { result: 'یہ تصویر پہلے ہی چیٹ میں لگا دی گئی ہے — زاہد بھائی کو ایک مختصر جملے میں بتا دو کہ تصویر نیچے آ گئی ہے' } });
+      continue;
+    }
+    setStatus('🖼️ تصویر بن رہی ہے…');
+    lastImgGen = { prompt: prompt, at: Date.now() };
+    try {
+      const url = await loadImageUrl(pollinationsUrl(prompt));
+      addMsg('bot', 'یہ رہی تصویر:', { img: url });
+      history.push({ role: 'model', text: 'تصویر بنا دی: ' + prompt, img: url }); saveHistory();
+      responses.push({ id: fc.id, name: fc.name, response: { result: 'تصویر بن گئی اور چیٹ میں لگا دی گئی ہے — اب زاہد بھائی کو ایک مختصر جملے میں بتا دو کہ تصویر نیچے آ گئی ہے' } });
+    } catch(e){
+      responses.push({ id: fc.id, name: fc.name, response: { result: 'تصویر نہیں بن سکی — نیٹ سست لگتا ہے۔ زاہد بھائی سے سچ کہو کہ تصویر نہیں بنی، Live کے بعد عام چیٹ میں دوبارہ کوشش کر لیں' } });
+    }
+    setStatus(liveOn ? '🔴 Live کال جاری ہے — بولیں، جواب فوراً آئے گا' : '');
+  }
+  if (ws && ws.readyState === 1 && responses.length){
+    try { ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } })); } catch(e){}
+  }
+}
 function handleLiveMsg(msg, ws){
   if (msg.setupComplete){
     liveSetupDone = true; if (ws) ws._liveReady = true;
@@ -2417,6 +2505,11 @@ function handleLiveMsg(msg, ws){
     if (liveBotEl || liveSpeaking) livePendingRotate = true; else rotateLive();
     return;
   }
+  if (msg.toolCall && msg.toolCall.functionCalls && msg.toolCall.functionCalls.length){
+    handleLiveToolCall(msg.toolCall.functionCalls, ws);
+    return;
+  }
+  if (msg.toolCallCancellation) return;   /* منسوخ شدہ ٹول کال — جواب درکار نہیں */
   const sc = msg.serverContent;
   if (!sc) return;
   if (sc.inputTranscription){
