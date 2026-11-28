@@ -133,6 +133,18 @@
     display:none; align-self:center; margin: 8px auto 0; background:#fff7e0; color:#7a5200;
     border:1px solid #e8c96a; border-radius:999px; padding:8px 22px; font-size:15px; font-weight:700; cursor:pointer;
   }
+  /* 📞 Live کال موڈ (FIX ROUND 9) — داخلہ چیٹ کے اوپر والے حصے میں؛ نیچے والی
+     5-بٹن قطار بالکل نہیں چھیڑی گئی (زاہد بھائی کا Round 7 والا لاک برقرار) */
+  #liveBtn {
+    display:block; align-self:center; margin: 8px auto 0; background:#e9f9ee; color:#0d6e31;
+    border:1px solid #7ed491; border-radius:999px; padding:8px 22px; font-size:15px; font-weight:700; cursor:pointer;
+  }
+  #liveBar {
+    display:none; align-self:center; margin: 8px auto 0; background:#fdecec; color:#8f1010;
+    border:1px solid #e3a7b3; border-radius:999px; padding:6px 8px 6px 16px; font-size:15px; font-weight:700;
+    align-items:center; gap:10px;
+  }
+  #liveBar button { background:#d21f3c; color:#fff; border:none; border-radius:999px; padding:7px 16px; font-size:14px; font-weight:700; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -146,6 +158,8 @@
 
 <div id="chat"></div>
 <button id="briefBtn" title="آج کی بریفنگ سنیں">☀️ آج کی بریفنگ</button>
+<button id="liveBtn" title="Live کال موڈ — فوری آواز گفتگو">📞 Live کال موڈ</button>
+<div id="liveBar"><span>🔴 Live کال جاری ہے</span><button id="liveStopBtn" title="Live کال ختم کریں">📵 Live ختم کریں</button></div>
 <div id="chips"></div>
 
 <div id="composer">
@@ -2053,6 +2067,7 @@ async function startOneShotMic(){
    کال موڈ میں لوپ خود سننے پر واپس آ جاتا ہے؛ ون-شاٹ میں روک کر فوراً ریکارڈنگ
    شروع ہو جاتی ہے — بالکل فون کال میں بیچ میں ٹوکنے جیسا۔ */
 $('micBtn').onclick = async () => {
+  if (liveOn){ liveFlushPlayback(); return; }   /* Live موڈ (FIX ROUND 9): مائیک ٹیپ = اسسٹنٹ کی آواز اسی لمحے روکیں — ٹوک کر بولیں (barge-in) */
   if (speakInFlight > 0){
     stopSpeaking();
     setStatus('');
@@ -2116,6 +2131,7 @@ async function callLoop(){
 function startCallMode(){
   if (!micSupported()){ setStatus('اس براؤزر میں آواز ریکارڈنگ کی سہولت نہیں — Chrome میں کھولیں۔'); return; }
   if (!apiKey){ addMsg('bot', 'زاہد بھائی، کال موڈ سے پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں۔'); openSettings(); return; }
+  if (liveOn) endLiveMode();   /* Live چل رہا ہو تو پہلے وہ بند — دونوں کال نظام ایک ساتھ نہیں (FIX ROUND 9) */
   if (recording){ if (recStopper) recStopper({ error: 'stopped' }); }
   stopSpeaking();
   callMode = true;
@@ -2139,6 +2155,332 @@ $('callStopBtn').onclick = () => {
   endCallMode();
   addMsg('bot', '📞 کال ختم کر دی گئی۔ جب چاہیں 📞 کال موڈ دوبارہ دبا دیں۔');
 };
+
+/* ============ 📞 Live کال موڈ (FIX ROUND 9) ============
+   Gemini Live API — براؤزر WebSocket سے براہِ راست آواز کی گفتگو: مائیک کی آواز
+   16kHz PCM میں مسلسل جاتی ہے، جواب کی آواز آتے ہی بجتی ہے، سرور کا اپنا VAD ہے —
+   زاہد بھائی بیچ میں بولیں تو اسسٹنٹ اسی لمحے رک جاتا ہے (barge-in)؛ مائیک بٹن
+   بھی اسی لیے آواز روکتا ہے۔
+   Echo guard: getUserMedia پر echoCancellation + noiseSuppression ہمیشہ آن —
+   تاکہ اسسٹنٹ اپنی آواز خود سن کر خود کو نہ روکے (Hunter والے ڈیمو کی خرابی)۔
+   سرکاری حدیں: کنکشن ~10 منٹ، آواز کا سیشن ~15 منٹ — اس سے پہلے (8.5 منٹ پر)
+   سیشن خودکار تازہ ہو جاتا ہے: resumption handle ملے تو اسی سے، ورنہ نیا سیشن
+   (نظام ہدایت میں یادداشت + خلاصہ پہلے سے شامل ہے، دھاگا نہیں ٹوٹتا) — اور ہر
+   مرحلہ اسٹیٹس سطر میں صاف بتایا جاتا ہے؛ خاموش اٹکنا کبھی نہیں۔
+   Live نہ چلے (ماڈل/کوٹہ/نیٹ) تو جھوٹا دعویٰ نہیں: صاف پیغام اور عام کال موڈ
+   خود شروع — وہی باری-باری نظام جو پہلے سے چل رہا ہے۔
+   عمل کا قاعدہ یہاں بھی وہی: کال/میسج Live سے نہیں ہوتے — نقل (transcript)
+   مکمل ہوتے ہی detectAction چلتا ہے اور صرف تیار بٹن آتے ہیں؛ نظام ہدایت میں
+   بھی ماڈل کو «بھیج دیا/کال کر دی» کہنا ممنوع ہے۔
+   Key: صرف زاہد بھائی کی اپنی محفوظ شدہ key (za_key) — کوڈ میں کوئی key نہیں۔ */
+const LIVE_MODELS = ['gemini-3.8-live', 'gemini-3.1-flash-live-preview', 'gemini-2.5-flash-native-audio-latest'];
+let liveOn = false;
+let liveWs = null;
+let liveModelIdx = 0;
+let liveHandle = '';            /* session resumption handle — سیشن تازگی اسی سے */
+let liveSetupDone = false;
+let liveRotating = false;       /* سیشن تازگی کے لیے بند ہونا خرابی نہیں */
+let liveReconnects = 0;
+let liveRotateTimer = null, liveSetupTimer = null;
+let liveCapCtx = null, liveStream = null, liveProc = null, liveSrcNode = null, liveMuteGain = null;
+let livePlayNext = 0;
+const liveSources = new Set();
+let liveSpeaking = false;
+let liveUserEl = null, liveUserText = '';
+let liveBotEl = null, liveBotText = '', liveBotFallback = '';
+let liveSuppressBot = false;    /* اس باری عمل کے بٹن آ گئے — ماڈل کی آواز/متن دبائیں */
+let livePendingRotate = false;
+
+function updateLiveUI(){
+  $('liveBtn').style.display = liveOn ? 'none' : '';
+  $('liveBar').style.display = liveOn ? 'flex' : 'none';
+  $('micBtn').style.opacity = liveOn ? '0.45' : (callMode ? '0.45' : '1');
+}
+/* Live کی نظام ہدایت: عام شخصیت + یادداشت (systemPrompt) + کال کے خاص اصول */
+function liveSystemPrompt(){
+  return systemPrompt(true) +
+    ' تم اس وقت Live آواز کال پر ہو — جواب ہمیشہ بہت مختصر رکھو: ایک سے تین چھوٹے جملے، بالکل فون پر بات چیت جیسے۔ فہرستیں اور لمبی وضاحت Live کال میں مت دو۔' +
+    ' اسکرپٹ یا لمبی تفصیل مانگی جائے تو مختصراً بتا کر کہو: «پورا اسکرپٹ لکھ کر دینے کے لیے Live ختم کر کے مائیک سے یا لکھ کر مانگ لیں — وہاں پورا متن اسکرین پر آئے گا اور کاپی بھی ہو سکے گا۔»' +
+    ' کال یا واٹس ایپ میسج کی درخواست آئے تو صرف اتنا کہو: «ٹھیک ہے — بٹن نیچے آ رہا ہے، وہیں سے کال/میسج ہوگا» — اس سے زیادہ اس موضوع پر مت بولو، اور کبھی یہ مت کہو کہ کال یا میسج ہو گیا یا بھیج دیا۔';
+}
+async function startLiveMode(){
+  if (liveOn) return;
+  if (!('WebSocket' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    addMsg('bot', '📞 Live موڈ کے لیے Chrome براؤزر درکار ہے — اس براؤزر میں آواز کی سہولت نہیں۔ عام 📞 کال موڈ استعمال کریں۔');
+    return;
+  }
+  if (!apiKey){ addMsg('bot', 'زاہد بھائی، Live موڈ سے پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں۔'); openSettings(); return; }
+  if (callMode) endCallMode();
+  if (recording){ if (recStopper) recStopper({ error: 'stopped' }); }
+  stopSpeaking();
+  /* مائیک پہلے لیں — اجازت نہ ملے تو Live شروع ہی نہ ہو */
+  let stream = null;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch(e){}
+  if (!stream){
+    addMsg('bot', '📞 Live موڈ شروع نہیں ہوا: مائیک کی اجازت درکار ہے — براؤزر میں مائیک کی اجازت دے کر دوبارہ کوشش کریں۔');
+    return;
+  }
+  liveStream = stream;
+  liveOn = true;
+  liveModelIdx = 0; liveHandle = ''; liveReconnects = 0;
+  updateLiveUI();
+  addMsg('bot', '📞 Live کال شروع ہو رہی ہے — جُڑتے ہی بولیں، جواب فوراً آواز میں آئے گا۔ بیچ میں بول کر آپ مجھے روک بھی سکتے ہیں۔ ختم کرنا ہو تو اوپر «📵 Live ختم کریں» دبائیں۔');
+  startLiveMic();
+  connectLive();
+}
+function endLiveMode(){
+  if (!liveOn) return;
+  liveOn = false;
+  clearTimeout(liveRotateTimer); clearTimeout(liveSetupTimer);
+  if (liveWs){ try { liveWs.close(); } catch(e){} liveWs = null; }
+  liveSetupDone = false; liveHandle = ''; liveRotating = false; livePendingRotate = false;
+  stopLiveMic();
+  liveFlushPlayback();
+  liveUserEl = null; liveBotEl = null; liveUserText = ''; liveBotText = ''; liveBotFallback = ''; liveSuppressBot = false;
+  updateLiveUI();
+  setStatus('');
+}
+$('liveBtn').onclick = startLiveMode;
+$('liveStopBtn').onclick = () => { endLiveMode(); addMsg('bot', '📞 Live کال ختم کر دی گئی۔ جب چاہیں «📞 Live کال موڈ» دوبارہ دبا دیں — عام 📞 کال موڈ بھی نیچے موجود ہے۔'); };
+
+/* مائیک کی مسلسل روانی: 16kHz PCM — echoCancellation والا سلسلہ اوپر startLiveMode میں لیا گیا */
+function startLiveMic(){
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { liveCapCtx = new AC({ sampleRate: 16000 }); } catch(e){ liveCapCtx = new AC(); }
+    if (liveCapCtx.state === 'suspended') liveCapCtx.resume();
+    liveSrcNode = liveCapCtx.createMediaStreamSource(liveStream);
+    liveProc = liveCapCtx.createScriptProcessor(2048, 1, 1);
+    liveMuteGain = liveCapCtx.createGain(); liveMuteGain.gain.value = 0;   /* مائیک سپیکر میں نہ جائے — صرف WebSocket میں */
+    liveSrcNode.connect(liveProc); liveProc.connect(liveMuteGain); liveMuteGain.connect(liveCapCtx.destination);
+    $('levelWrap').style.display = 'block';
+    liveProc.onaudioprocess = ev => {
+      if (!liveOn) return;
+      const input = ev.inputBuffer.getChannelData(0);
+      let sum = 0; for (let i = 0; i < input.length; i += 4) sum += input[i] * input[i];
+      $('levelFill').style.width = Math.min(100, Math.round(Math.sqrt(sum / (input.length / 4)) * 260)) + '%';
+      if (!liveWs || liveWs.readyState !== 1 || !liveSetupDone) return;
+      const pcm = liveToPCM16(input, liveCapCtx.sampleRate);
+      if (!pcm) return;
+      try { liveWs.send(JSON.stringify({ realtimeInput: { audio: { data: liveB64(pcm), mimeType: 'audio/pcm;rate=16000' } } })); } catch(e){}
+    };
+  } catch(e){}
+}
+function stopLiveMic(){
+  try { if (liveProc){ liveProc.onaudioprocess = null; liveProc.disconnect(); } } catch(e){}
+  try { if (liveSrcNode) liveSrcNode.disconnect(); } catch(e){}
+  try { if (liveMuteGain) liveMuteGain.disconnect(); } catch(e){}
+  try { if (liveCapCtx) liveCapCtx.close(); } catch(e){}
+  liveProc = null; liveSrcNode = null; liveMuteGain = null; liveCapCtx = null;
+  if (liveStream){ try { liveStream.getTracks().forEach(t => t.stop()); } catch(e){} liveStream = null; }
+  $('levelWrap').style.display = 'none';
+  const lf = $('levelFill'); if (lf) lf.style.width = '0%';
+}
+function liveToPCM16(input, rate){
+  let data = input;
+  if (rate && rate !== 16000){
+    const ratio = rate / 16000, n = Math.floor(input.length / ratio), out = new Float32Array(n);
+    for (let i = 0; i < n; i++){
+      const a = Math.floor(i * ratio), b = Math.min(input.length, Math.floor((i + 1) * ratio));
+      let s = 0, c = 0; for (let j = a; j < b; j++){ s += input[j]; c++; }
+      out[i] = c ? s / c : 0;
+    }
+    data = out;
+  }
+  const pcm = new Uint8Array(data.length * 2), dv = new DataView(pcm.buffer);
+  for (let i = 0; i < data.length; i++){
+    const v = Math.max(-1, Math.min(1, data[i]));
+    dv.setInt16(i * 2, v < 0 ? v * 32768 : v * 32767, true);
+  }
+  return pcm;
+}
+function liveB64(bytes){
+  let s = ''; const CH = 32768;
+  for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(s);
+}
+/* جواب کی آواز: 24kHz PCM کے ٹکڑے بغیر وقفے قطار میں بجائیں (فیڈ نہیں — روانی مسلسل ہے) */
+function livePlayChunk(b64){
+  const ctx = ensureCtx(); if (!ctx) return;
+  const bytes = b64ToBytes(b64), n = Math.floor(bytes.length / 2); if (!n) return;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const buf = ctx.createBuffer(1, n, 24000), data = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = dv.getInt16(i * 2, true) / 32768;
+  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+  const startAt = Math.max(ctx.currentTime + 0.03, livePlayNext);
+  livePlayNext = startAt + buf.duration;
+  liveSources.add(src);
+  if (!liveSpeaking){ liveSpeaking = true; liveMicBtnSpeaking(true); }
+  src.onended = () => {
+    liveSources.delete(src);
+    if (!liveSources.size && ctx.currentTime >= livePlayNext - 0.05){ liveSpeaking = false; liveMicBtnSpeaking(false); livePlayNext = 0; }
+  };
+  try { src.start(startAt); } catch(e){ liveSources.delete(src); }
+}
+function liveMicBtnSpeaking(on){
+  const mb = $('micBtn'); if (!mb) return;
+  mb.classList.toggle('speaking', on);
+  mb.textContent = on ? '⏹' : '🎤';
+  mb.title = on ? 'آواز روکیں — ٹوک کر بولیں' : 'بولیں';
+}
+function liveFlushPlayback(){
+  liveSources.forEach(s => { try { s.onended = null; s.stop(); } catch(e){} });
+  liveSources.clear(); livePlayNext = 0;
+  if (liveSpeaking){ liveSpeaking = false; liveMicBtnSpeaking(false); }
+}
+/* کنکشن: setup → setupComplete پر آواز کھلتی ہے۔ ناکامی کی ہر صورت اگلا ماڈل،
+   پھر دوبارہ رابطہ، آخر میں صاف پیغام + عام کال موڈ — خاموش اٹکنا نہیں۔ */
+function connectLive(){
+  if (!liveOn) return;
+  const model = LIVE_MODELS[liveModelIdx];
+  liveSetupDone = false;
+  setStatus('📞 Live کال جُڑ رہی ہے…');
+  let ws = null;
+  try { ws = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(apiKey)); }
+  catch(e){ liveFallback('Live سروس سے رابطہ نہیں بن سکا'); return; }
+  liveWs = ws;
+  clearTimeout(liveSetupTimer);
+  liveSetupTimer = setTimeout(() => { if (!liveSetupDone && liveWs === ws){ try { ws.close(); } catch(e){} } }, 15000);
+  ws.onopen = () => {
+    const setup = {
+      model: 'models/' + model,
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Charon' } }, languageCode: 'ur-PK' } },
+      systemInstruction: { parts: [{ text: liveSystemPrompt() }] },
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      sessionResumption: liveHandle ? { handle: liveHandle } : {},
+      contextWindowCompression: { slidingWindow: {} },
+      realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 100, silenceDurationMs: 500 } }
+    };
+    try { ws.send(JSON.stringify({ setup })); } catch(e){}
+  };
+  ws.onmessage = async ev => {
+    let txt = '';
+    try { txt = (typeof ev.data === 'string') ? ev.data : await ev.data.text(); } catch(e){ return; }
+    let msg = null; try { msg = JSON.parse(txt); } catch(e){ return; }
+    handleLiveMsg(msg, ws);
+  };
+  ws.onerror = () => { /* اصل فیصلہ onclose کرتا ہے */ };
+  ws.onclose = () => {
+    clearTimeout(liveSetupTimer);
+    if (liveWs === ws) liveWs = null;
+    const wasReady = !!ws._liveReady;
+    liveSetupDone = false;
+    if (!liveOn) return;
+    if (liveRotating){ liveRotating = false; connectLive(); return; }   /* سیشن تازگی مکمل — نیا کنکشن خود بنے گا */
+    if (!wasReady){
+      /* سیٹ اپ ہی نہیں بنا — ماڈل/کوٹہ/نیٹ: اگلا ماڈل آزمائیں */
+      if (liveModelIdx < LIVE_MODELS.length - 1){ liveModelIdx++; setStatus('📞 Live — دوسرا ماڈل آزمایا جا رہا ہے…'); connectLive(); return; }
+      liveFallback('Live سروس سے رابطہ نہیں بن سکا — ماڈل یا آج کا کوٹہ رکاوٹ ہو سکتا ہے');
+      return;
+    }
+    /* چلتا سیشن کٹا — handle سے دوبارہ جُڑیں (3 کوششیں، وقفے کے ساتھ) */
+    if (liveReconnects < 3){
+      liveReconnects++;
+      setStatus('📞 Live رابطہ ٹوٹا — دوبارہ جُڑ رہا ہے… (' + liveReconnects + '/3)');
+      setTimeout(() => { if (liveOn && !liveWs) connectLive(); }, 1500 * liveReconnects);
+      return;
+    }
+    liveFallback('Live رابطہ بار بار ٹوٹ رہا ہے — نیٹ سست ہو سکتا ہے');
+  };
+}
+/* سیشن تازگی: کنکشن کی سرکاری حد (~10 منٹ) سے پہلے — handle ہو تو اسی سیشن کا تسلسل */
+function rotateLive(){
+  livePendingRotate = false;
+  if (!liveOn) return;
+  if (!liveWs){ connectLive(); return; }
+  liveRotating = true;
+  setStatus('📞 Live سیشن تازہ ہو رہا ہے — گفتگو جاری رہے گی…');
+  try { liveWs.close(); } catch(e){ liveRotating = false; connectLive(); }
+}
+function liveFallback(reason){
+  if (!liveOn) return;
+  endLiveMode();
+  addMsg('bot', '⚠️ Live موڈ ابھی نہیں چل سکا (' + reason + ') — جھوٹی تسلی نہیں دوں گا۔ بات چیت عام 📞 کال موڈ میں جاری رکھتے ہیں، وہ پہلے کی طرح چلتا رہے گا۔');
+  startCallMode();
+}
+function handleLiveMsg(msg, ws){
+  if (msg.setupComplete){
+    liveSetupDone = true; if (ws) ws._liveReady = true;
+    clearTimeout(liveSetupTimer);
+    liveReconnects = 0;
+    setStatus('🔴 Live کال جاری ہے — بولیں، جواب فوراً آئے گا');
+    clearTimeout(liveRotateTimer);
+    liveRotateTimer = setTimeout(() => { if (!liveOn) return; if (liveBotEl || liveSpeaking) livePendingRotate = true; else rotateLive(); }, 8.5 * 60 * 1000);
+    return;
+  }
+  if (msg.sessionResumptionUpdate){
+    if (msg.sessionResumptionUpdate.resumable && msg.sessionResumptionUpdate.newHandle) liveHandle = msg.sessionResumptionUpdate.newHandle;
+    return;
+  }
+  if (msg.goAway){   /* سرور خود بند کرنے والا ہے — پہلے ہی تازہ سیشن پر چلے جائیں */
+    if (liveBotEl || liveSpeaking) livePendingRotate = true; else rotateLive();
+    return;
+  }
+  const sc = msg.serverContent;
+  if (!sc) return;
+  if (sc.inputTranscription){
+    const t = sc.inputTranscription.text || '';
+    if (t){
+      if (!liveUserEl){ liveUserText = ''; liveUserEl = addMsg('user', ''); }
+      liveUserText += t;
+      const tx = liveUserEl.querySelector('.txt'); if (tx) tx.textContent = liveUserText;
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+    if (sc.inputTranscription.finished) finalizeLiveUserTurn();
+  }
+  if (sc.interrupted) liveFlushPlayback();   /* زاہد بھائی نے ٹوک دیا — آواز اسی لمحے بند */
+  if (sc.modelTurn && sc.modelTurn.parts){
+    sc.modelTurn.parts.forEach(p => {
+      if (p.inlineData && p.inlineData.data) livePlayChunk(p.inlineData.data);
+      else if (p.text) liveBotFallback += p.text;   /* نقل نہ آئے تو یہی متن کام آئے گا */
+    });
+  }
+  if (sc.outputTranscription){
+    const t = sc.outputTranscription.text || '';
+    if (t && !liveSuppressBot) appendLiveBotText(t);
+  }
+  if (sc.turnComplete) finalizeLiveBotTurn();
+}
+function appendLiveBotText(t){
+  if (!liveBotEl){
+    liveBotText = '';
+    liveBotEl = addMsg('bot', '');
+    const cp = liveBotEl.querySelector('.copy-btn'); if (cp) cp.remove();   /* کاپی بٹن مکمل متن پر آخر میں لگے گا */
+  }
+  liveBotText += t;
+  const tx = liveBotEl.querySelector('.txt'); if (tx) tx.textContent = liveBotText;
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+function finalizeLiveUserTurn(){
+  const text = (liveUserText || '').trim();
+  liveUserEl = null; liveUserText = '';
+  if (!text) return;
+  pushHistory('user', text);
+  const L = detectLang(text); if (L) convoLang = L;
+  /* عمل کی پہچان وہی پرانی: نقل پر detectAction — کال/میسج صرف تیار بٹنوں سے۔
+     عمل بن جائے تو ماڈل کی اس باری کی آواز/متن دبا دیں — اصل جواب بٹن ہیں۔ */
+  detectAction(text).then(handled => {
+    if (handled && liveOn){
+      liveSuppressBot = true;
+      liveFlushPlayback();
+      if (liveBotEl){ liveBotEl.remove(); liveBotEl = null; liveBotText = ''; }
+    }
+  }).catch(() => {});
+}
+function finalizeLiveBotTurn(){
+  const text = (liveBotText || '').trim() || (liveBotFallback || '').trim();
+  if (liveBotEl && text && !liveSuppressBot){
+    const tx = liveBotEl.querySelector('.txt'); if (tx) tx.textContent = text;
+    liveBotEl.appendChild(makeCopyBtn(text));
+    pushHistory('model', text);
+    scheduleLearning();
+  } else if (liveBotEl && liveSuppressBot){
+    liveBotEl.remove();
+  }
+  liveBotEl = null; liveBotText = ''; liveBotFallback = ''; liveSuppressBot = false;
+  if (livePendingRotate) rotateLive();
+}
 
 /* ============ Settings ============ */
 /* 🧠 یادداشت کی فہرست — ہر حقیقت الگ ✕ حذف کے ساتھ؛ ساری صاف کرنے کا بٹن الگ */
@@ -2346,6 +2688,7 @@ function greet(){
 }
 applyName();
 updateCallUI();
+updateLiveUI();
 updateMuteUI();
 syncComposerPad();
 renderChips();
