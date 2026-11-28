@@ -763,6 +763,31 @@ function matchContacts(text){
   const mx = Math.max.apply(null, scored.map(s => s.score));
   return scored.filter(s => s.score === mx).map(s => s.c);
 }
+/* امیدواروں کی درجہ بندی، اسکور سمیت (FAULT 2 — قریبی ناموں میں اندازہ ہرگز نہیں)۔
+   اسکور: جملے کے ملے ہوئے لفظوں کی تعداد + 2 اضافی اگر رابطے کے نام کے سارے حصے جملے میں مل جائیں۔
+   یوں پورا نام بولنے پر صحیح بندہ واضح آگے نکلتا ہے («احمد رضا» ← Ahmad Raza)، جبکہ اکیلا «احمد»
+   یا «حسن»/«حسین» جیسے قریبی نام برابر/قریب رہتے ہیں — اور کالر انہیں چپس میں ڈال دیتا ہے۔ */
+function rankContacts(text){
+  const toks = (text || '').split(/[\s,،۔:：\-()]+/).filter(w => w && w.length >= 2);
+  const out = [];
+  for (const c of contacts){
+    if (!c.name) continue;
+    const parts = c.name.split(/\s+/).filter(Boolean);
+    let score = 0;
+    const matchedParts = new Set();
+    for (const tok of toks){
+      let tokHit = tokenMatchesName(tok, c.name);
+      parts.forEach((p, i) => { if (tokenMatchesName(tok, p)){ matchedParts.add(i); tokHit = true; } });
+      if (tokHit) score++;
+    }
+    if (score > 0){
+      if (parts.length && matchedParts.size === parts.length) score += 2;
+      out.push({ c, score });
+    }
+  }
+  out.sort((a, b) => b.score - a.score);
+  return out;
+}
 /* جملے سے فون نمبر نکالیں (اردو/عربی ہندسے بھی لاطینی کر کے) — نام نہ ملے تو براہِ راست نمبر چلے گا۔ */
 function extractPhone(text){
   const conv = (text || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
@@ -773,36 +798,45 @@ function extractPhone(text){
   return d.length >= 7 ? d : null;
 }
 /* مقامی تلاش ناکام ہو تو ماڈل سے ایک چھوٹی کال: صرف ناموں کی فہرست + کہا ہوا جملہ۔
-   احمد↔Ahmad جیسے بین-الخط میل میں ماڈل قابلِ اعتماد ہے۔ واپسی: رابطہ یا null۔ */
+   احمد↔Ahmad جیسے بین-الخط میل میں ماڈل قابلِ اعتماد ہے۔
+   واپسی: درجہ بندی والے امیدواروں کی فہرست (0، 1 یا 2 رابطے) — قریبی ناموں میں ماڈل کو بھی
+   اندازہ لگانے کی اجازت نہیں: دو ممکن ہوں تو دونوں آئیں گے اور کالر چپس دکھائے گا۔ */
 async function llmMatchContact(text){
-  if (!apiKey || !contacts.length) return null;
+  if (!apiKey || !contacts.length) return [];
   const names = contacts.map(c => c.name).filter(Boolean);
-  if (!names.length) return null;
+  if (!names.length) return [];
   const prompt = 'A user speaks Urdu but his phone contacts are saved with English (Latin) names. ' +
     'Saved contact names: ' + names.join(' | ') + '. ' +
     'The user said (Urdu/roman mix): "' + text + '". ' +
-    'Which ONE saved contact is he most likely asking for? Reply with the EXACT saved name only, or NONE.';
+    'Which saved contacts could he plausibly mean? Reply with the EXACT saved names, best first, ONE PER LINE, at most 2 lines. ' +
+    'List a second name ONLY if it is also genuinely plausible — close names must BOTH be listed; never guess between them. ' +
+    'If none match, reply NONE.';
   for (const model of chatChain()){
     try {
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                               generationConfig: { maxOutputTokens: 60, temperature: 0 } })
+                               generationConfig: { maxOutputTokens: 80, temperature: 0 } })
       });
       if (!res.ok) continue;
       const data = await res.json();
       const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
       const ans = parts.map(p => p.text || '').join('').trim();
-      if (!ans || /none/i.test(ans)) return null;
-      const hit = contacts.find(c => c.name && (normName(c.name) === normName(ans) || c.name.trim().toLowerCase() === ans.toLowerCase()));
-      if (hit) return hit;
-      const soft = matchContacts(ans);
-      if (soft.length === 1) return soft[0];
-      return null;
+      if (!ans || /^none$/i.test(ans)) return [];
+      const found = [];
+      for (const lineRaw of ans.split(/[\n,|]+/)){
+        const line = lineRaw.replace(/^[\d.)\-•*\s]+/, '').trim();
+        if (!line || /none/i.test(line)) continue;
+        let hit = contacts.find(c => c.name && (normName(c.name) === normName(line) || c.name.trim().toLowerCase() === line.toLowerCase()));
+        if (!hit){ const soft = matchContacts(line); if (soft.length === 1) hit = soft[0]; }
+        if (hit && found.indexOf(hit) < 0) found.push(hit);
+        if (found.length >= 2) break;
+      }
+      return found;
     } catch(e){ /* اگلا ماڈل آزمائیں */ }
   }
-  return null;
+  return [];
 }
 function renderChips(){
   const box = $('chips'); box.innerHTML = '';
@@ -879,7 +913,8 @@ async function detectAction(raw){
   async function actOn(contact){
     if (wantsCall){
       pushHistory('user', text);
-      addMsg('bot', 'کال تیار ہے — نیچے بڑا بٹن دبائیں، ڈائلر میں ' + contact.name + ' کا نمبر آ جائے گا، وہاں کال کا بٹن دبا دیں تو کال لگے گی۔ بات آپ خود کر لیں گے۔',
+      /* تصدیقی سطر: پورا نام + نمبر ہندسوں میں — غلط انتخاب بٹن دبانے سے پہلے نظر آ جائے */
+      addMsg('bot', 'کال تیار ہے — ' + contact.name + ' — ' + contact.phone + ' کو کال کرنی ہے؟ نیچے بڑا بٹن دبائیں، ڈائلر میں یہی نمبر آ جائے گا، وہاں کال کا بٹن دبا دیں تو کال لگے گی۔ بات آپ خود کر لیں گے۔',
         { actions: [callAction(contact.name, contact.phone)] });
       pushHistory('model', contact.name + ' کو کال کے لیے ڈائلر بٹن دیا۔');
       await speak('کال تیار ہے۔ نیچے بڑا بٹن دبائیں۔');
@@ -888,7 +923,7 @@ async function detectAction(raw){
     if (wantsMsg){
       const body = extractMsgBody();
       pushHistory('user', text);
-      addMsg('bot', 'میسج تیار ہے — نیچے سبز بٹن دبائیں، WhatsApp میں ' + contact.name + ' کی چیٹ کھلے گی اور میسج وہاں لکھا ہوا ملے گا، وہاں Send دبا دیں تو میسج جائے گا۔\n\nمیسج: «' + body + '»',
+      addMsg('bot', 'میسج تیار ہے — ' + contact.name + ' — ' + contact.phone + ' کو بھیجنا ہے؟ نیچے سبز بٹن دبائیں، WhatsApp میں اسی کی چیٹ کھلے گی اور میسج وہاں لکھا ہوا ملے گا، وہاں Send دبا دیں تو میسج جائے گا۔\n\nمیسج: «' + body + '»',
         { actions: [msgAction(contact.name, contact.phone)] });
       pushHistory('model', contact.name + ' کو واٹس ایپ پیغام کا بٹن دیا: ' + body);
       await speak('پیغام تیار ہے۔ واٹس ایپ والا بٹن دبائیں۔');
@@ -907,19 +942,26 @@ async function detectAction(raw){
     pushHistory('model', 'رابطہ چننے کے بٹن دیے۔');
   }
 
-  /* 1) مقامی نرم تلاش (اردو/انگریزی بین-الخط میل سمیت) */
-  const cands = matchContacts(text);
-  if (cands.length === 1) return await actOn(cands[0]);
-  if (cands.length > 1){
-    showChoices(cands, 'ایک سے زیادہ نام ملے — کس کے لیے؟ نیچے بٹن دبائیں:');
-    await speak('ایک سے زیادہ نام ملے ہیں۔ نیچے سے چن لیں۔');
+  /* قریبی ناموں کی صورت میں مشترکہ صورت: نام + نمبر کی فہرست کے ساتھ «کون سا؟» چپس */
+  async function askWhich(list){
+    const lines = list.map(c => '• ' + c.name + ' — ' + c.phone).join('\n');
+    showChoices(list, 'قریب نام ملے — کون سا؟ پہلے نام اور نمبر دیکھ لیں:\n' + lines + '\nنیچے بٹن دبائیں:');
+    await speak('دو نام قریب ہیں۔ اسکرین پر نام اور نمبر دیکھ کر چن لیں۔');
     return true;
   }
-  /* 2) ماڈل سے پوچھیں (صرف نام، نمبر نہیں بھیجے جاتے) */
+  /* 1) مقامی درجہ بندی — واضح فاتح (فرق ≥ 2) ہو تو سیدھا بٹن؛ قریبی نام (فرق ≤ 1) ہوں تو اندازہ کبھی نہیں */
+  const ranked = rankContacts(text);
+  if (ranked.length){
+    const top = ranked[0], second = ranked[1];
+    if (!second || top.score - second.score >= 2) return await actOn(top.c);
+    return await askWhich(ranked.filter(r => top.score - r.score <= 1).map(r => r.c));
+  }
+  /* 2) ماڈل سے پوچھیں (صرف نام، نمبر نہیں بھیجے جاتے) — ایک واضح ہو تو بٹن، دو ممکن ہوں تو چپس */
   setStatus('🔎 رابطہ تلاش کر رہا ہوں…');
-  const llmHit = await llmMatchContact(text);
+  const llmHits = await llmMatchContact(text);
   setStatus('');
-  if (llmHit) return await actOn(llmHit);
+  if (llmHits.length === 1) return await actOn(llmHits[0]);
+  if (llmHits.length > 1) return await askWhich(llmHits);
   /* 3) جملے میں نمبر ہو تو براہِ راست اسی پر */
   const num = extractPhone(text);
   if (num){
@@ -1326,7 +1368,9 @@ function blobToB64(blob){
     fr.readAsDataURL(blob);
   });
 }
-/* ایک باری ریکارڈ کریں۔ واپسی: { blob, mime } یا { error: 'denied'|'unavailable'|'silence'|'stopped' }۔
+/* ایک باری ریکارڈ کریں۔ واپسی: { blob, mime } یا { error: 'denied'|'unavailable'|'silence'|'quiet'|'stopped' }۔
+   'quiet' = کچھ آواز آئی مگر وہ قریب کی واضح گفتگو نہیں تھی (پسِ منظر/TV/دور کی آواز) — ایسی باری
+   خاموشی سے ردّ ہو جاتی ہے: نہ بھیجی جاتی ہے، نہ اقرار بجتا ہے، نہ بلبلہ بنتا ہے۔
    opts: { maxMs, silenceMs, noSpeechMs } — خاموشی پر باری خود ختم، مگر یہ فیصلہ کالر کا ہے کہ آگے کیا کرنا ہے۔ */
 function recordTurn(opts){
   opts = opts || {};
@@ -1354,7 +1398,21 @@ function recordTurn(opts){
       } catch(e){ analyser = null; }
       const dataArr = new Uint8Array(analyser ? analyser.fftSize : 0);
       const start = performance.now();
-      let lastLoud = 0, heard = false, settled = false, raf = 0;
+      /* ==== سخت VAD — صرف قریب کی واضح آواز ہی «باری» بنے گی (FAULT 1) ====
+         TV، دور کے لوگ اور پسِ منظر کی آوازیں باری بن کر فالتو جواب نہ دلائیں، اس لیے تین شرطیں:
+         (1) محیطی شور کی سطح (noise floor) مسلسل ناپی جاتی ہے — ریکارڈنگ کے پہلے ~1 سیکنڈ میں
+             تیز رفتار سے calibrate ہوتی ہے، بعد میں آہستہ؛ یہ صرف حد سے نیچے کے (خاموش) نمونوں
+             سے سیکھتی ہے، اس لیے بولنے والے کی اپنی آواز اسے خراب نہیں کرتی۔
+         (2) «آواز» تب شمار ہوتی ہے جب سطح حد سے اوپر جائے: حد = floor × 2.8، اور کم از کم 0.04۔
+         (3) باری تبھی معتبر جب حد سے اوپر کی مجموعی آواز کم از کم ~0.7 سیکنڈ ہو — چھوٹی کھٹکھٹاہٹ/
+             کلک اور دور کی مدھم آوازیں اس سے نیچے رہتی ہیں اور خاموشی سے ردّ ہو جاتی ہیں۔ */
+      let lastLoud = 0, settled = false, raf = 0;
+      let floorEst = 0.012;                 /* محیطی شور کا چلتا اندازہ */
+      let loudMs = 0;                       /* حد سے اوپر گزرا مجموعی وقت (ms) */
+      let prevTick = start;
+      const SPEECH_MIN_MS = 700;
+      let heard = !analyser;                /* analyser نہ ہو تو ناپ ممکن نہیں — پرانا رویہ (باری معتبر) */
+      const vadThreshold = () => Math.max(floorEst * 2.8, 0.04);
       recording = true;
       $('micBtn').classList.add('listening');
       $('levelWrap').style.display = 'block';
@@ -1371,7 +1429,8 @@ function recordTurn(opts){
         mr.onstop = () => {
           if (result && result.error){ resolve(result); return; }
           const blob = new Blob(chunks, { type: usedMime });
-          if (!heard || !blob.size) resolve({ error: 'silence' });
+          if (!blob.size) resolve({ error: 'silence' });
+          else if (!heard) resolve({ error: 'quiet' });   /* پسِ منظر/دور کی آواز — خاموشی سے ردّ */
           else resolve({ blob, mime: usedMime });
         };
         try { mr.stop(); } catch(e){ try { mr.onstop(); } catch(e2){ resolve({ error: 'unavailable' }); } }
@@ -1381,6 +1440,7 @@ function recordTurn(opts){
       const tick = () => {
         if (settled) return;
         const now = performance.now();
+        const dt = Math.min(100, now - prevTick); prevTick = now;
         let rms = 0;
         if (analyser){
           analyser.getByteTimeDomainData(dataArr);
@@ -1388,11 +1448,25 @@ function recordTurn(opts){
           for (let i = 0; i < dataArr.length; i++){ const v = (dataArr[i] - 128) / 128; sum += v * v; }
           rms = Math.sqrt(sum / dataArr.length);
         }
-        $('levelFill').style.width = Math.min(100, Math.round(rms * 350)) + '%';
-        if (rms > 0.025){ heard = true; lastLoud = now; }
+        const th = vadThreshold();
+        /* لیول بار ایماندار: حد پر ~40% — پسِ منظر کی آواز میں معمولی سی حرکت، اصل حرکت قریب کی آواز پر */
+        $('levelFill').style.width = Math.min(100, Math.round((rms / Math.max(th, 0.05)) * 40)) + '%';
         const elapsed = now - start;
+        if (!analyser){
+          /* ناپ ممکن نہیں — پرانا رویہ: باری maxMs تک یا دستی روک تک */
+          lastLoud = now;
+        } else if (rms > th){
+          loudMs += dt; lastLoud = now;
+          if (loudMs >= SPEECH_MIN_MS) heard = true;
+        } else {
+          /* شور کی سطح صرف خاموش نمونوں سے سیکھیں — پہلے ~1s میں تیز (calibration)، بعد میں آہستہ۔
+             اوپری حد بھی باندھ دی ہے تاکہ حد بے وجہ اونچی نہ ہو جائے۔ */
+          const w = elapsed < 1000 ? 0.25 : 0.04;
+          floorEst = floorEst * (1 - w) + Math.max(rms, 0.004) * w;
+          if (floorEst > 0.035) floorEst = 0.035;
+        }
         if (heard && elapsed > 500 && now - lastLoud > silenceMs) return finish(null);
-        if (!heard && elapsed > noSpeechMs) return finish({ error: 'silence' });
+        if (!heard && elapsed > noSpeechMs) return finish({ error: loudMs > 0 ? 'quiet' : 'silence' });
         if (elapsed > maxMs) return finish(null);
         raf = requestAnimationFrame(tick);
       };
@@ -1408,7 +1482,13 @@ const AUDIO_TURN_INSTRUCTION =
   'پہلی سطر: «🗣️ » کے بعد میرے الفاظ جوں کے توں نقل کرو (جس زبان میں میں بولا ہوں، اسی میں) — اس سطر میں اس کے سوا کچھ نہ لکھو۔\n' +
   'اس کے بعد اصل جواب دو — انہی اصولوں پر: جس زبان میں میں بولا ہوں اسی زبان میں، مختصر اور بولنے کے انداز میں۔\n' +
   'اگر ساتھ تصویر بھی بھیجی گئی ہے تو اسے دیکھ کر جواب میں شامل کرو۔\n' +
-  'اگر آواز بالکل سمجھ نہ آئے تو پہلی سطر «🗣️ (آواز واضح نہیں)» لکھو اور جواب میں نرمی سے کہو کہ میں دوبارہ بولوں۔';
+  'اگر آواز بالکل سمجھ نہ آئے تو پہلی سطر «🗣️ (آواز واضح نہیں)» لکھو اور جواب میں نرمی سے کہو کہ میں دوبارہ بولوں۔\n' +
+  '⚠️ پسِ منظر کا فلٹر — بہت اہم: اگر ریکارڈنگ میں فون پکڑے ہوئے شخص نے تم سے مخاطب ہو کر کوئی بات نہیں کہی — مثلاً TV/ریڈیو/موسیقی کی آواز، ' +
+  'دوسرے لوگوں کی آپس میں بات چیت (جو تم سے مخاطب نہیں)، بچوں/ماحول کا شور، یا بالکل غیر واضح آواز — تو جواب میں صرف اور صرف ایک لفظ لکھو: IGNORE ' +
+  '— اس کے سوا کچھ بھی نہیں: نہ 🗣️ والی سطر، نہ نقل، نہ کوئی اور لفظ یا جملہ۔';
+
+/* پسِ منظر فلٹر کا فیصلہ: ماڈل نے کہا کہ یہ باری زاہد بھائی کی مخاطب بات نہیں تھی (TV/دوسرے لوگ/شور) */
+function isIgnoreText(s){ return /^ignore[.!۔]?$/i.test((s || '').trim()); }
 
 /* 🗣️ سطر الگ کریں: واپسی { transcript|null, answer } — transcript null ہو تو ساری عبارت ہی جواب ہے */
 function splitTranscriptLine(full){
@@ -1429,7 +1509,7 @@ function splitTranscriptLine(full){
    ارادہ نہ ہو تو جواب جملہ بہ جملہ آواز میں آتا رہتا ہے۔
    کوئی ماڈل ناکام ہو تو اگلا؛ سب ناکام ہوں تو false — کالر غیر-اسٹریمنگ راستہ لے گا۔ */
 async function askGeminiAudioStream(contents){
-  let liveEl = null, liveText = null, speaker = null;
+  let liveEl = null, liveText = null, speaker = null, userEl = null;
   let fedChars = 0, firstSeg = true;
   function ensureLive(){
     if (!liveEl){ liveEl = addMsg('bot', ''); liveText = liveEl.querySelector('.txt'); }
@@ -1493,14 +1573,16 @@ async function askGeminiAudioStream(contents){
           if (!transcriptDone){
             /* نقل والی سطر ابھی مکمل نہیں — اگلے ٹکڑے کا انتظار (سطر کے آخر کا \n چاہیے) */
             if (rawAll.indexOf('\n') < 0) continue;
+            /* پسِ منظر فلٹر: ماڈل نے IGNORE کہا — نہ بلبلہ، نہ آواز، بس خاموشی سے ختم */
+            if (isIgnoreText(rawAll)){ try { await reader.cancel(); } catch(e){} setStatus(''); return 'ignore'; }
             const sp = splitTranscriptLine(rawAll);
             if (sp.transcript === null){
               /* ماڈل نے 🗣️ سطر نہیں دی — ساری عبارت جواب ہے */
-              addMsg('user', '🎤 (آواز کا پیغام)');
+              userEl = addMsg('user', '🎤 (آواز کا پیغام)');
               pushHistory('user', '🎤 (آواز کا پیغام)');
               answerFull = rawAll; ansPending = rawAll;
             } else {
-              addMsg('user', sp.transcript);
+              userEl = addMsg('user', sp.transcript);
               /* FIX 7: یقینی ایکشن-چیک — ارادہ ملے تو ماڈل کا جواب بالکل روک دیں */
               const handled = await detectAction(sp.transcript);
               if (handled){ try { await reader.cancel(); } catch(e){} return true; }
@@ -1522,13 +1604,15 @@ async function askGeminiAudioStream(contents){
       if (!transcriptDone){
         /* پورا جواب ایک ہی سطر میں آیا — نقل/جواب اب الگ کریں */
         const sp = splitTranscriptLine(rawAll);
+        /* پسِ منظر فلٹر: پورا جواب یا اس کا جوابی حصہ IGNORE ہے — خاموشی سے ختم (کوئی بلبلہ/آواز نہیں) */
+        if (isIgnoreText(rawAll) || isIgnoreText(sp.answer)){ setStatus(''); return 'ignore'; }
         if (!sp.transcript && !sp.answer) throw new Error('خالی جواب (' + model + ')');
         if (sp.transcript === null){
-          addMsg('user', '🎤 (آواز کا پیغام)');
+          userEl = addMsg('user', '🎤 (آواز کا پیغام)');
           pushHistory('user', '🎤 (آواز کا پیغام)');
           answerFull = sp.answer; ansPending = sp.answer;
         } else {
-          addMsg('user', sp.transcript);
+          userEl = addMsg('user', sp.transcript);
           const handled = await detectAction(sp.transcript);
           if (handled) return true;
           pushHistory('user', sp.transcript);
@@ -1545,6 +1629,12 @@ async function askGeminiAudioStream(contents){
       }
       const reply = answerFull.trim();
       if (!reply) throw new Error('خالی جواب (' + model + ')');
+      /* حفاظتی جال: نقل آ گئی مگر جواب صرف IGNORE نکلا — بلبلے ہٹا کر خاموشی سے ختم */
+      if (isIgnoreText(reply)){
+        if (userEl) userEl.remove();
+        if (history.length && history[history.length - 1].role === 'user'){ history.pop(); saveHistory(); }
+        await cleanup(); setStatus(''); return 'ignore';
+      }
       if (ansPending.trim()) feedSentence(ansPending);
       lastChatOk = model; LS.set('za_chat_ok', model);
       convoLang = detectLang(reply);
@@ -1590,18 +1680,27 @@ async function askGeminiAudioFallback(contents){
       const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
       const full = parts.map(p => p.text || '').join('').trim();
       if (!full) continue;
+      /* پسِ منظر فلٹر: ماڈل نے IGNORE کہا — نہ بلبلہ، نہ آواز، خاموشی سے ختم */
+      if (isIgnoreText(full)){ setStatus(''); return; }
       lastChatOk = model; LS.set('za_chat_ok', model);
       const sp = splitTranscriptLine(full);
+      let fbUserEl = null;
       if (sp.transcript === null){
-        addMsg('user', '🎤 (آواز کا پیغام)');
+        fbUserEl = addMsg('user', '🎤 (آواز کا پیغام)');
         pushHistory('user', '🎤 (آواز کا پیغام)');
       } else {
-        addMsg('user', sp.transcript);
+        fbUserEl = addMsg('user', sp.transcript);
         const handled = await detectAction(sp.transcript);
         if (handled) return;
         pushHistory('user', sp.transcript);
       }
       const reply = sp.answer.trim();
+      /* جواب صرف IGNORE ہو، یا نقل خالی/غیر واضح اور جواب بھی نہ ہو — بلبلہ ہٹا کر خاموشی سے ختم */
+      if (isIgnoreText(reply) || (sp.transcript === '(آواز واضح نہیں)' && !reply)){
+        if (fbUserEl) fbUserEl.remove();
+        if (history.length && history[history.length - 1].role === 'user'){ history.pop(); saveHistory(); }
+        setStatus(''); return;
+      }
       convoLang = detectLang(reply || sp.transcript || '');
       setStatus('');
       if (!reply){ addMsg('bot', 'معذرت زاہد بھائی، جواب نہیں بن سکا — دوبارہ بول کر کوشش کریں۔'); return; }
@@ -1655,6 +1754,7 @@ $('micBtn').onclick = async () => {
   const rec = await recordTurn({ maxMs: 30000, silenceMs: 1400, noSpeechMs: 7000 });
   if (rec.error === 'denied'){ setStatus(''); addMsg('bot', '🎤 مائیک کی اجازت درکار ہے — براؤزر میں مائیک کی اجازت دے کر دوبارہ مائیک دبائیں۔'); return; }
   if (rec.error === 'unavailable'){ setStatus('اس براؤزر میں آواز ریکارڈنگ کی سہولت نہیں — Chrome میں کھولیں، یا لکھ کر بھیجیں۔'); return; }
+  if (rec.error === 'quiet'){ setStatus(''); return; }   /* پسِ منظر/دور کی آواز تھی — خاموشی سے ردّ، کوئی پیغام نہیں */
   if (rec.error || !rec.blob){ setStatus('آواز سمجھ نہیں آئی، دوبارہ کوشش کریں۔'); return; }
   setStatus('');
   await handleAudioTurn(rec.blob, rec.mime);
