@@ -2350,7 +2350,7 @@ function connectLive(){
       outputAudioTranscription: {},
       sessionResumption: liveHandle ? { handle: liveHandle } : {},
       contextWindowCompression: { slidingWindow: {} },
-      realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 100, silenceDurationMs: 500 } }
+      realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 250, silenceDurationMs: 1400 } }
     };
     try { ws.send(JSON.stringify({ setup })); } catch(e){}
   };
