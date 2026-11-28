@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<title>سعد بیٹا — زاہد کا ذاتی اسسٹنٹ</title>
+<title>سعد بیٹا — Zahid's Personal Assistant</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -125,6 +125,8 @@
     padding: 9px 12px; margin-top: 8px; font-size: 16px;
   }
   .contact-item button { background:#fbe9ec; color:#b00020; border:1px solid #e3a7b3; border-radius:8px; padding:5px 10px; cursor:pointer; }
+  .contact-item.current-chat { border-color:#7c5cff; background:#f1edff; }
+  .sheet input[type=range] { padding: 0; height: 38px; accent-color: #7c5cff; }
   .addrow { display:flex; gap:8px; margin-top:10px; }
   .addrow input { flex:1; }
   .addrow button { flex:0 0 auto; background:#1fae54; color:#fff; border:none; border-radius:10px; padding: 0 16px; font-size:16px; font-weight:700; cursor:pointer; }
@@ -151,99 +153,117 @@
 <header>
   <div>
     <div class="title" id="hdrName">سعد بیٹا</div>
-    <div class="sub">زاہد بھائی کا ذاتی اسسٹنٹ — بول کر بات کریں</div>
+    <div class="sub">Zahid's personal assistant — talk to me</div>
   </div>
-  <button class="icon-btn" id="openSettings" title="ترتیبات">⚙️</button>
+  <button class="icon-btn" id="openSettings" title="Settings">⚙️</button>
 </header>
 
 <div id="chat"></div>
-<button id="briefBtn" title="آج کی بریفنگ سنیں">☀️ آج کی بریفنگ</button>
-<button id="liveBtn" title="Live کال موڈ — فوری آواز گفتگو">📞 Live کال موڈ</button>
-<div id="liveBar"><span>🔴 Live کال جاری ہے</span><button id="liveStopBtn" title="Live کال ختم کریں">📵 Live ختم کریں</button></div>
+<button id="briefBtn" title="Listen to today's briefing">☀️ Briefing</button>
+<button id="liveBtn" title="Live Call Mode — instant voice conversation">📞 Live Call Mode</button>
+<div id="liveBar"><span>🔴 Live Call On</span><button id="liveStopBtn" title="End the Live call">📵 End Live</button></div>
 <div id="chips"></div>
 
 <div id="composer">
   <div id="status" title="بولنے کے دوران یہاں یا مائیک کو چھوئیں — آواز رک جائے گی"></div>
   <div id="levelWrap"><div id="levelFill"></div></div>
   <div class="row">
-    <button class="round-btn" id="attachBtn" title="تصویر بھیجیں — گیلری سے چنیں">＋</button>
+    <button class="round-btn" id="attachBtn" title="Attach a photo — pick from gallery">＋</button>
     <input type="file" id="fileIn" accept="image/*" hidden>
-    <input id="textIn" type="text" dir="auto" placeholder="یہاں لکھیں یا مائیک دبائیں…" autocomplete="off">
-    <button class="round-btn" id="imgBtn" title="تصویر بنائیں">🖼️</button>
-    <button class="round-btn" id="micBtn" title="بولیں">🎤</button>
-    <button class="round-btn" id="sendBtn" title="بھیجیں">➤</button>
+    <input id="textIn" type="text" dir="auto" placeholder="Type here or tap the mic…" autocomplete="off">
+    <button class="round-btn" id="imgBtn" title="Create image">🖼️</button>
+    <button class="round-btn" id="micBtn" title="Speak">🎤</button>
+    <button class="round-btn" id="sendBtn" title="Send">➤</button>
   </div>
   <div id="optRow">
-    <button class="opt-btn" id="callBtn" title="کال موڈ">📞 کال موڈ</button>
-    <button class="opt-btn" id="callStopBtn" title="کال ختم کریں" style="display:none">📵 کال ختم</button>
-    <button class="opt-btn" id="optImg" title="تصویر بنائیں">🖼️ تصویر</button>
-    <button class="opt-btn" id="optContacts" title="رابطے">📇 رابطے</button>
-    <button class="opt-btn" id="optMute" title="بولی ہوئی آواز آن/بند">🔊 آواز</button>
-    <button class="opt-btn" id="optSettings" title="ترتیبات">⚙️ ترتیبات</button>
+    <button class="opt-btn" id="callBtn" title="Call Mode">📞 Call Mode</button>
+    <button class="opt-btn" id="callStopBtn" title="End the call" style="display:none">📵 End Call</button>
+    <button class="opt-btn" id="optImg" title="Create image">🖼️ Image</button>
+    <button class="opt-btn" id="optContacts" title="Contacts">📇 Contacts</button>
+    <button class="opt-btn" id="optMute" title="Voice on/off">🔊 Voice</button>
+    <button class="opt-btn" id="optSettings" title="Settings">⚙️ Settings</button>
   </div>
 </div>
 
 <div id="settings">
   <div class="sheet">
-    <h2>⚙️ ترتیبات</h2>
+    <h2>⚙️ Settings</h2>
 
-    <label>Gemini API Key (ایک بار ڈالیں — یہ صرف آپ کے فون میں محفوظ ہوگی)</label>
+    <h3>🔌 Connections</h3>
+
+    <label>Gemini API Key</label>
     <input id="keyIn" type="password" placeholder="AIza…" dir="ltr">
-    <div class="hint">Key یہاں ڈال کر «محفوظ کریں» دبائیں۔ یہ key کسی سرور پر نہیں جاتی — صرف آپ کے اسی فون کے براؤزر میں رہتی ہے۔</div>
+    <div class="hint">Key یہاں ڈال کر نیچے «Save» دبائیں۔ یہ key کسی سرور پر نہیں جاتی — صرف آپ کے اسی فون کے براؤزر میں رہتی ہے۔</div>
 
-    <label>اسسٹنٹ کا نام (جس نام سے آپ اسے بلائیں گے)</label>
+    <label>Groq key (optional)</label>
+    <input id="groqKeyIn" type="password" placeholder="gsk_…" dir="ltr">
+    <div class="hint">دوسرا دماغ: Gemini کا کوٹہ ختم ہو جائے یا وہ رک جائے تو لکھی ہوئی بات چیت Groq سے جاری رہتی ہے — گفتگو رکتی نہیں۔ یہ key بھی صرف آپ کے اسی فون میں رہتی ہے، کسی سرور پر نہیں جاتی۔ نہ ڈالیں تو کوئی بات نہیں — ایپ صرف Gemini سے چلتی رہے گی۔ نوٹ: آواز ہر حال میں Gemini (Charon) ہی رہے گی؛ Groq صرف لکھا ہوا جواب دیتا ہے، بولتا نہیں۔</div>
+
+    <label>Assistant name</label>
     <input id="nameIn" type="text" dir="auto" placeholder="سعد بیٹا">
 
-    <label>زبان — جواب کی طے شدہ زبان (اصل اصول: جواب ہمیشہ آپ کی اپنی زبان میں)</label>
+    <label>Chat model</label>
+    <select id="modelSel" dir="ltr">
+      <option value="gemini-3.5-flash">gemini-3.5-flash — fast (default)</option>
+      <option value="gemini-3.8-flash">gemini-3.8-flash — new</option>
+      <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite — light</option>
+    </select>
+    <div class="hint">عام طور پر پہلا ہی رہنے دیں — کوئی ماڈل ناکام ہو تو ایپ خود اگلا آزما لیتی ہے، اور Gemini کی پوری چین رک جائے تو (Groq key ہو تو) جواب Groq سے آتا ہے۔</div>
+
+    <h3>🗣️ Voice &amp; Language</h3>
+
+    <label>Language — default reply language</label>
     <select id="langSel">
-      <option value="auto">خودکار — جواب آپ کی زبان میں (زبان واضح نہ ہو تو اردو)</option>
-      <option value="ur">اردو</option>
-      <option value="sd">سندھی (آزمائش)</option>
-      <option value="hi">ہندی</option>
-      <option value="en">English — انگریزی</option>
+      <option value="auto">Auto — reply in your language (Urdu if unclear)</option>
+      <option value="ur">Urdu — اردو</option>
+      <option value="sd">Sindhi — سنڌي (test)</option>
+      <option value="hi">Hindi — हिन्दी</option>
+      <option value="en">English</option>
     </select>
     <div class="hint">جواب ہمیشہ اسی زبان میں آئے گا جس میں آپ بات کریں گے — اردو، سندھی، ہندی یا انگریزی (English)؛ انگریزی میں بولیں یا لکھیں تو جواب بھی انگریزی میں ملے گا، آواز سمیت۔ یہ سیٹنگ صرف طے شدہ زبان بتاتی ہے: زبان واضح نہ ہو تو جواب اسی زبان میں شروع ہوگا۔</div>
 
-    <label>بات چیت کا ماڈل (عام طور پر پہلا ہی رہنے دیں — کوئی ماڈل ناکام ہو تو ایپ خود اگلا آزما لیتی ہے)</label>
-    <select id="modelSel" dir="ltr">
-      <option value="gemini-3.5-flash">gemini-3.5-flash — تیز (default)</option>
-      <option value="gemini-3.8-flash">gemini-3.8-flash — نیا</option>
-      <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite — ہلکا</option>
-    </select>
+    <label>Voice speed — <span id="rateVal">1.0x</span></label>
+    <input id="rateIn" type="range" min="0.75" max="1.5" step="0.05" value="1">
+    <div class="hint">لمبی بات تیز سننی ہو تو رفتار بڑھا دیں؛ مشکل بات آہستہ سننی ہو تو کم کر دیں۔ یہ رفتار عام آواز پر لاگو ہوتی ہے — Gemini کی آواز اور فون کی آواز دونوں پر۔ Live آواز سرور سے براہِ راست آتی ہے، اس پر یہ لاگو نہیں ہوتی۔</div>
 
     <label style="display:flex; align-items:flex-start; gap:10px; font-size:16px; color:#111111; margin-top:16px;">
       <input type="checkbox" id="ttsFallbackToggle" style="width:auto; flex:0 0 auto; margin-top:4px;">
-      <span>مردانہ آواز کا کوٹہ ختم ہو تو فون کی آواز استعمال کریں</span>
+      <span>Use the phone's voice when the male-voice quota ends</span>
     </label>
     <div class="hint">آن ہو تو: مردانہ آواز (Charon) کا روزانہ کوٹہ ختم ہونے پر گفتگو رکتی نہیں — فون کی اپنی آواز جواب بولتی رہتی ہے۔ بند کر دیں تو کوٹہ ختم ہونے پر آواز نہیں آئے گی، جواب صرف لکھ کر ملے گا۔ («سن لیا» والا اقرار ہمیشہ مردانہ آواز میں ہی آئے گا — اس پر یہ سوئچ لاگو نہیں۔)</div>
 
-    <h3>📲 ہوم اسکرین پر لگائیں</h3>
+    <h3>📲 Add to Home Screen</h3>
     <div class="hint">اگر یہ لنک کسی اور ایپ کے اندر کھلا ہے (مثلاً Muse ایپ یا واٹس ایپ کے اندر) تو وہاں «Add to Home Screen» نظر نہیں آئے گا۔ طریقہ: یہ لنک کاپی کریں، فون کی <b>Chrome</b> ایپ میں کھولیں، پھر اوپر ⁝ (تین نقطے) مینیو سے <b>«Add to Home screen / Install app»</b> دبائیں — «سعد بیٹا» کا آئیکن ہوم اسکرین پر آ جائے گا اور ایپ پوری اسکرین پر کھلے گی۔</div>
 
-    <h3 id="contactsHead">📇 رابطے (کال اور میسج کے لیے)</h3>
-    <button class="save" id="pickContacts" style="background:#1fae54; margin-top:4px;">📇 فون سے رابطے منتخب کریں — ایک ساتھ کئی</button>
+    <h3 id="contactsHead">📇 Contacts</h3>
+    <button class="save" id="pickContacts" style="background:#1fae54; margin-top:4px;">📇 Pick Contacts from Phone</button>
     <div class="hint" id="pickHint">اوپر والا بٹن دبائیں تو فون کی اپنی رابطوں والی اسکرین کھلے گی — جن جن کو شامل کرنا ہو ان پر نشان لگا کر «ہو گیا» دبا دیں، سب ایک ساتھ یہاں آ جائیں گے۔ نیچے والا فارم بھی موجود ہے، چاہیں تو ایک ایک کر کے بھی شامل کر سکتے ہیں۔</div>
     <div class="hint">جسے کال/میسج کرنا ہو اس کا نام اور نمبر یہاں شامل کریں۔ نمبر اس طرح لکھیں: 03001234567</div>
     <div id="contactList"></div>
     <div class="addrow">
-      <input id="cName" type="text" dir="auto" placeholder="نام — مثلاً احمد">
-      <input id="cPhone" type="tel" placeholder="نمبر" dir="ltr">
-      <button id="addContact">شامل کریں</button>
+      <input id="cName" type="text" dir="auto" placeholder="Name — e.g. Ahmad">
+      <input id="cPhone" type="tel" placeholder="Number" dir="ltr">
+      <button id="addContact">Add</button>
     </div>
 
-    <h3>🧠 یادداشت — جو باتیں میں نے آپ کے بارے میں یاد رکھیں</h3>
+    <h3>🧠 Facts</h3>
     <div class="hint">بات چیت سے میں مستقل باتیں (پسند، منصوبے، رشتے، اہم نام) خود یاد رکھتا ہوں تاکہ اگلی بار دہرانا نہ پڑے۔ کوئی بات غلط ہو تو یہاں سے حذف کر دیں۔</div>
     <div id="factList"></div>
-    <button class="save" id="clearFacts" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ ساری یادداشت صاف کریں</button>
+    <button class="save" id="clearFacts" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ Clear All Facts</button>
 
-    <h3>⏱️ باری کے اوقات (رفتار کی جانچ)</h3>
+    <h3>⏱️ Turn Timings</h3>
     <div class="hint" id="timingBox" style="white-space:pre-wrap;">ابھی کوئی ناپ نہیں۔</div>
 
-    <button class="save" id="briefSettings" style="background:#f5a623; margin-top:16px;">☀️ آج کی بریفنگ سنیں</button>
+    <h3>🕘 History</h3>
+    <div class="hint">ہر گفتگو نام اور تاریخ کے ساتھ الگ محفوظ رہتی ہے۔ کسی پرانی گفتگو کو چھوئیں تو وہی کھل جائے گی — موجودہ گفتگو بھی محفوظ رہے گی۔ «New Chat» سے تازہ گفتگو شروع ہوتی ہے؛ پرانی ختم نہیں ہوتی۔ یادداشت (Facts) سب گفتگوؤں کے لیے ایک ہی رہتی ہے۔</div>
+    <button class="save" id="newChatBtn" style="background:#1fae54; margin-top:4px;">➕ New Chat</button>
+    <div id="chatList"></div>
 
-    <button class="save" id="saveSettings">✅ محفوظ کریں</button>
-    <button class="save" id="closeSettings" style="background:#e8e8e8; color:#111111; margin-top:10px;">واپس جائیں</button>
-    <button class="save" id="clearChat" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ بات چیت صاف کریں</button>
+    <button class="save" id="briefSettings" style="background:#f5a623; margin-top:16px;">☀️ Today's Briefing</button>
+
+    <button class="save" id="saveSettings">✅ Save</button>
+    <button class="save" id="closeSettings" style="background:#e8e8e8; color:#111111; margin-top:10px;">Back</button>
+    <button class="save" id="clearChat" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ Clear This Chat</button>
   </div>
 </div>
 
@@ -255,13 +275,41 @@ const LS = {
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
 let apiKey   = LS.get('za_key', '');
+let groqKey  = LS.get('za_groq_key', '');            /* 🔌 دوسرا دماغ (Groq) — اختیاری key، صرف فون میں محفوظ (FIX ROUND 12) */
 let astName  = LS.get('za_name', 'سعد بیٹا');
 let langPref = LS.get('za_lang', 'auto');            // طے شدہ زبان: 'auto' | 'ur' | 'sd' | 'hi' | 'en' — جواب ہمیشہ زاہد بھائی کی زبان میں (آئینہ اصول)
 let convoLang = 'ur';                                // موجودہ گفتگو کی زبان: 'ur' | 'sd' | 'hi' | 'en'
 let contacts = LS.get('za_contacts', []);           // [{name, phone}]
-let history  = LS.get('za_history', []);             // [{role:'user'|'model', text}]
-let facts    = LS.get('za_facts', []);               /* 🧠 یادداشت: بات چیت سے سیکھی ہوئی مستقل باتیں (FIX ROUND 8) */
-let convoSummary = LS.get('za_summary', '');         /* پرانی گفتگو کا خلاصہ — دھاگا ٹوٹنے سے بچاتا ہے (FIX ROUND 8) */
+let facts    = LS.get('za_facts', []);               /* 🧠 یادداشت: بات چیت سے سیکھی ہوئی مستقل باتیں (FIX ROUND 8) — سب گفتگوؤں کے لیے ایک ہی */
+/* 🕘 محفوظ گفتگوئیں (FIX ROUND 12): ہر گفتگو نام + تاریخ کے ساتھ الگ محفوظ۔
+   پرانے صارف کی موجودہ za_history/za_summary پہلی محفوظ گفتگو بن جاتی ہے (migration صاف)۔ */
+function chatAutoTitle(hist){
+  const u = (hist || []).find(m => m && m.role === 'user' && m.text && m.text.trim());
+  if (!u) return 'New Chat';
+  return u.text.replace(/\s+/g, ' ').trim().slice(0, 42) || 'New Chat';
+}
+function migrateChats(legacyHist, legacySummary, now){
+  const h = Array.isArray(legacyHist) ? legacyHist : [];
+  const ts = now || Date.now();
+  const chat = { id: 'c' + ts.toString(36), title: chatAutoTitle(h), autoTitle: true,
+                 created: ts, updated: ts, history: h, summary: legacySummary || '' };
+  return { chats: [chat], currentId: chat.id };
+}
+let chats, currentChatId;
+(function initChats(){
+  let saved = LS.get('za_chats', null);
+  let cur = LS.get('za_current_chat', '');
+  if (!Array.isArray(saved) || !saved.length){
+    const mig = migrateChats(LS.get('za_history', []), LS.get('za_summary', ''), Date.now());
+    saved = mig.chats; cur = mig.currentId;
+    LS.set('za_chats', saved); LS.set('za_current_chat', cur);
+  }
+  chats = saved; currentChatId = cur;
+  if (!chats.some(c => c.id === currentChatId)) currentChatId = chats[0].id;
+})();
+function currentChat(){ return chats.find(c => c.id === currentChatId) || chats[0]; }
+let history  = (currentChat().history || []).slice();   // [{role:'user'|'model', text}] — موجودہ گفتگو
+let convoSummary = currentChat().summary || '';         /* موجودہ گفتگو کا خلاصہ — دھاگا ٹوٹنے سے بچاتا ہے (FIX ROUND 8) */
 /* ماڈلز — زاہد بھائی کی key پر تصدیق شدہ (28 نومبر 2026)۔ پرانا gemini-2.5-flash نئے صارفین کے لیے بند ہو چکا ہے (404)۔
    کوئی ماڈل ناکام ہو تو ایپ خود اگلا آزماتی ہے۔ */
 const CHAT_MODELS = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
@@ -299,7 +347,7 @@ const $ = id => document.getElementById(id);
 const chatEl = $('chat'), statusEl = $('status');
 function setStatus(t){ statusEl.textContent = t || ''; }
 function assistantName(){ return (astName || 'سعد بیٹا').trim() || 'سعد بیٹا'; }
-function applyName(){ $('hdrName').textContent = assistantName(); document.title = assistantName() + ' — زاہد کا ذاتی اسسٹنٹ'; }
+function applyName(){ $('hdrName').textContent = assistantName(); document.title = assistantName() + ' — Zahid\'s Personal Assistant'; }
 
 function systemPrompt(forVoice){
   let sp = 'تمہارا نام «' + assistantName() + '» ہے۔ تم زاہد بھائی کے ذاتی اسسٹنٹ ہو۔ ' +
@@ -363,7 +411,7 @@ function ttsLangCode(text){
 /* ============ Chat UI ============ */
 function makeCopyBtn(text){
   const cp = document.createElement('button');
-  cp.className = 'copy-btn'; cp.textContent = '📋 کاپی';
+  cp.className = 'copy-btn'; cp.textContent = '📋 Copy';
   cp.onclick = async () => {
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch(e){
@@ -374,8 +422,8 @@ function makeCopyBtn(text){
         ok = document.execCommand('copy'); ta.remove();
       } catch(e2){}
     }
-    cp.textContent = ok ? '✅ کاپی ہو گیا' : 'کاپی نہیں ہوا';
-    setTimeout(() => { cp.textContent = '📋 کاپی'; }, 2000);
+    cp.textContent = ok ? '✅ Copied' : 'Copy failed';
+    setTimeout(() => { cp.textContent = '📋 Copy'; }, 2000);
   };
   return cp;
 }
@@ -426,11 +474,107 @@ function deleteBubble(el, role){
     }
   }
 }
-function saveHistory(){ LS.set('za_history', history.slice(-40)); }
+function saveHistory(){
+  const c = currentChat(); if (!c) return;
+  c.history = history.slice(-40);
+  c.updated = Date.now();
+  if (c.autoTitle) c.title = chatAutoTitle(c.history);
+  LS.set('za_chats', chats);
+  LS.set('za_history', c.history);   /* پرانی کلید بھی تازہ رکھی — حفاظت/ہم آہنگی */
+}
+function saveSummary(){
+  const c = currentChat(); if (c) c.summary = convoSummary;
+  LS.set('za_chats', chats);
+  LS.set('za_summary', convoSummary);
+}
 function pushHistory(role, text){ history.push({role, text}); saveHistory(); }
 function renderHistory(){
   chatEl.innerHTML = '';
   history.forEach(m => addMsg(m.role === 'user' ? 'user' : 'bot', m.text, m.img ? {img: m.img} : null));
+}
+/* ============ 🕘 محفوظ گفتگوئیں — فہرست، کھولنا، نئی، حذف (FIX ROUND 12) ============ */
+function chatDateStr(ts){
+  try { return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(ts || Date.now())); }
+  catch(e){ return ''; }
+}
+function renderChatList(){
+  const box = $('chatList'); if (!box) return;
+  box.innerHTML = '';
+  chats.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'contact-item' + (c.id === currentChatId ? ' current-chat' : '');
+    row.style.cursor = 'pointer';
+    const s = document.createElement('span'); s.style.textAlign = 'start'; s.style.flex = '1';
+    const t = document.createElement('div'); t.setAttribute('dir', 'auto');
+    t.textContent = (c.title || chatAutoTitle(c.history)) + (c.id === currentChatId ? ' • Current' : '');
+    const d = document.createElement('div'); d.className = 'hint'; d.style.margin = '2px 0 0';
+    d.textContent = chatDateStr(c.updated || c.created) + ' — ' + ((c.history || []).length) + ' messages';
+    s.appendChild(t); s.appendChild(d);
+    const del = document.createElement('button'); del.textContent = '✕ Delete'; del.title = 'Delete this chat';
+    del.onclick = ev => {
+      ev.stopPropagation();
+      if (!confirm('یہ گفتگو حذف کر دیں؟\n«' + (c.title || chatAutoTitle(c.history)) + '»')) return;
+      deleteChat(c.id);
+    };
+    row.onclick = () => switchChat(c.id);
+    row.appendChild(s); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+function loadCurrentIntoView(){
+  const c = currentChat();
+  history = (c.history || []).slice();
+  convoSummary = c.summary || '';
+  chatEl.innerHTML = '';
+  if (history.length) renderHistory(); else greet();
+  updateBriefBtn();
+}
+function switchChat(id){
+  if (!chats.some(c => c.id === id)) return;
+  if (id !== currentChatId){
+    saveHistory(); saveSummary();
+    currentChatId = id; LS.set('za_current_chat', id);
+    stopSpeaking();
+    loadCurrentIntoView();
+  }
+  $('settings').classList.remove('open');
+  setStatus('');
+}
+function newChat(){
+  saveHistory(); saveSummary();
+  const now = Date.now();
+  const c = { id: 'c' + now.toString(36) + Math.floor(Math.random() * 999), title: 'New Chat', autoTitle: true, created: now, updated: now, history: [], summary: '' };
+  chats.unshift(c);
+  /* حد: زیادہ سے زیادہ 30 محفوظ گفتگوئیں — سب سے پرانی (نئی کے سوا) خود ہٹ جائے */
+  while (chats.length > 30){
+    let idx = -1;
+    for (let i = chats.length - 1; i >= 0; i--){ if (chats[i].id !== c.id){ idx = i; break; } }
+    if (idx < 0) break;
+    chats.splice(idx, 1);
+  }
+  currentChatId = c.id;
+  LS.set('za_chats', chats); LS.set('za_current_chat', currentChatId);
+  LS.set('za_history', []); LS.set('za_summary', '');
+  stopSpeaking();
+  loadCurrentIntoView();
+  $('settings').classList.remove('open');
+  setStatus('🆕 نئی گفتگو شروع ہو گئی');
+}
+function deleteChat(id){
+  const idx = chats.findIndex(c => c.id === id); if (idx < 0) return;
+  const wasCurrent = id === currentChatId;
+  chats.splice(idx, 1);
+  if (!chats.length){
+    const now = Date.now();
+    chats.push({ id: 'c' + now.toString(36), title: 'New Chat', autoTitle: true, created: now, updated: now, history: [], summary: '' });
+  }
+  if (wasCurrent){
+    currentChatId = chats[0].id; LS.set('za_current_chat', currentChatId);
+    stopSpeaking();
+    loadCurrentIntoView();
+  }
+  LS.set('za_chats', chats);
+  renderChatList();
 }
 
 /* ============ Speech Out (Gemini TTS + device fallback) ============
@@ -447,6 +591,8 @@ let pendingPlayResolvers = [];
 let pendingDeviceResolvers = [];
 let lastTTSModel = LS.get('za_tts_ok', '');   /* آخری کامیاب TTS ماڈل (محفوظ) — اگلی بار پہلے یہی */
 let quotaFallback = LS.get('za_tts_fallback', true);   /* مردانہ آواز کا کوٹہ ختم ہو تو فون کی آواز؟ (طے شدہ: آن) */
+function clampRate(r){ r = parseFloat(r); if (!isFinite(r)) return 1; return Math.min(1.5, Math.max(0.75, r)); }
+let ttsRate = clampRate(LS.get('za_tts_rate', 1));   /* 🔊 آواز کی رفتار 0.75x–1.5x (FIX ROUND 12) — Gemini آواز + فون کی آواز پر لاگو؛ Live آواز سرور کی ہے، اس پر لاگو نہیں */
 let muted = LS.get('za_muted', false);   /* آپشن قطار کا 🔊 سوئچ: آن ہو تو بولی ہوئی آواز بند (صرف لکھا جواب) */
 let speakInFlight = 0;
 let speakWaiters = [];
@@ -552,6 +698,66 @@ function mergeFacts(list){
   if (added) LS.set('za_facts', facts);
   return added;
 }
+/* ============ 🔌 Groq — دوسرا دماغ (FIX ROUND 12) ============
+   Gemini کی پوری چین رک جائے (کوٹہ 429 وغیرہ) تو لکھی ہوئی بات چیت Groq سے
+   جاری رہتی ہے۔ OpenAI-compatible راستہ؛ key صرف فون میں (za_groq_key)،
+   نہ ہو تو یہ راستہ خاموشی سے سوتا رہتا ہے۔ آواز اس سے کبھی نہیں بنتی —
+   آواز ہمیشہ Gemini Charon ہی رہے گی۔ ماڈل: بڑا (اردو بہتر) پہلے، تیز چھوٹا بعد میں۔ */
+const GROQ_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+function groqChain(){ return groqKey ? GROQ_MODELS.slice() : []; }
+/* Gemini contents → Groq/OpenAI messages (model → assistant؛ صرف متن — تصویر/آواز والے حصے نہیں جاتے) */
+function contentsToGroqMessages(contents){
+  return (contents || []).map(m => ({
+    role: m.role === 'model' ? 'assistant' : 'user',
+    content: (m.parts || []).map(p => p.text || '').join('')
+  })).filter(m => m.content);
+}
+/* Groq سے ایک مکمل جواب — کامیابی پر متن، key نہ ہو/سب ماڈل ناکام ہوں تو غلطی یا null۔
+   contentsOrText: Gemini contents array یا سادہ متن (ایک user پیغام)۔ */
+async function groqComplete(sysText, contentsOrText, maxTok){
+  if (!groqKey) return null;
+  const msgs = typeof contentsOrText === 'string'
+    ? [{ role: 'user', content: contentsOrText }]
+    : contentsToGroqMessages(contentsOrText);
+  if (sysText) msgs.unshift({ role: 'system', content: sysText });
+  if (!msgs.some(m => m.role === 'user')) return null;
+  let lastErr = null;
+  for (const model of groqChain()){
+    try {
+      const res = await fetchRetry429(GROQ_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + groqKey },
+        body: JSON.stringify({ model: model, messages: msgs, max_tokens: maxTok || 800, temperature: 0.7 })
+      }, 25000);
+      if (!res.ok){ const t = await res.text(); throw new Error('Groq HTTP ' + res.status + ' ' + t.slice(0, 100)); }
+      const data = await res.json();
+      const txt = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
+      if (txt) return txt;
+      lastErr = new Error('Groq خالی جواب (' + model + ')');
+    } catch(e){ lastErr = e; }
+  }
+  if (lastErr) throw lastErr;
+  return null;
+}
+/* پس منظر کے چھوٹے کاموں (حقائق اخذ، خلاصہ) کا مشترکہ راستہ: پہلے Gemini Lite،
+   وہ نہ چلے تو Groq (key ہو تو) — پس منظر کام بھی کوٹے سے نہیں رکتا۔ */
+async function bgModelText(prompt, maxTok, temp, timeoutMs){
+  try {
+    const res = await fetchRetry429(genUrl('gemini-3.1-flash-lite'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: maxTok, temperature: temp } })
+    }, timeoutMs || 15000);
+    if (res && res.ok){
+      const data = await res.json();
+      const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
+      const ans = parts.map(p => p.text || '').join('').trim();
+      if (ans) return ans;
+    }
+  } catch(e){ /* نیچے Groq آزمائیں */ }
+  try { return await groqComplete(null, prompt, maxTok); } catch(e){ return null; }
+}
 let factsBusy = false;
 async function extractFactsBg(userText, modelText){
   if (factsBusy || !apiKey) return;
@@ -562,15 +768,7 @@ async function extractFactsBg(userText, modelText){
       'preferences, family/relationships, plans, projects, routines, important names. NOT one-off questions, greetings or temporary states. ' +
       'Reply with each fact as ONE short line in simple Urdu (at most 15 words), no numbering, no extra text. ' +
       'If there is nothing durable, reply exactly: NONE\n\nUser said: ' + userText.slice(0, 800) + '\nAssistant replied: ' + modelText.slice(0, 800);
-    const res = await fetchRetry429(genUrl('gemini-3.1-flash-lite'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 220, temperature: 0 } })
-    }, 15000);
-    if (!res || !res.ok) return;
-    const data = await res.json();
-    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
-    const ans = parts.map(p => p.text || '').join('').trim();
+    const ans = await bgModelText(prompt, 220, 0, 15000);
     if (!ans || /^none$/i.test(ans)) return;
     mergeFacts(ans.split(/[\n]+/));
   } catch(e){ /* پس منظر کام — ناکامی خاموش، گفتگو پر کوئی اثر نہیں */ }
@@ -591,19 +789,11 @@ async function maybeSummarize(){
     const convo = chunk.map(m => (m.role === 'user' ? 'زاہد بھائی: ' : 'اسسٹنٹ: ') + m.text).join('\n').slice(0, 6000);
     const prompt = 'اس گفتگو کا مختصر خلاصہ اردو میں لکھو (زیادہ سے زیادہ 6 سطریں) — اہم باتیں، فیصلے، موضوعات اور نام محفوظ رکھو، غیر ضروری تفصیل چھوڑ دو۔' +
       (convoSummary ? '\nپچھلا خلاصہ (اس نئے خلاصے میں ضم کر دو): ' + convoSummary : '') + '\n\nگفتگو:\n' + convo;
-    const res = await fetchRetry429(genUrl('gemini-3.1-flash-lite'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 400, temperature: 0.3 } })
-    }, 20000);
-    if (!res || !res.ok) return;
-    const data = await res.json();
-    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
-    const text = parts.map(p => p.text || '').join('').trim();
+    const text = await bgModelText(prompt, 400, 0.3, 20000);
     if (!text) return;
     /* حفاظت: خلاصے کے دوران prefix بدلا نہ ہو (حذف وغیرہ) تو ہی کاٹیں */
     if (history.length > cut && history[cut - 1] === chunk[chunk.length - 1]){
-      convoSummary = text.slice(0, 1200); LS.set('za_summary', convoSummary);
+      convoSummary = text.slice(0, 1200); saveSummary();
       history.splice(0, cut);
       saveHistory();
     }
@@ -642,7 +832,7 @@ function updateSpeakUI(){
   const sp = speakInFlight > 0;
   mb.classList.toggle('speaking', sp);
   mb.textContent = sp ? '⏹' : '🎤';
-  mb.title = sp ? 'آواز روکیں' : 'بولیں';
+  mb.title = sp ? 'Stop voice' : 'Speak';
 }
 function waitSpeechIdle(){ if (!speakInFlight) return Promise.resolve(); return new Promise(r => speakWaiters.push(r)); }
 function ensureCtx(){
@@ -689,6 +879,7 @@ function playBuffer(buf){
     const ctx = ensureCtx(); if (!ctx){ res(); return; }
     const src = ctx.createBufferSource();
     src.buffer = buf; src.connect(ctx.destination);
+    try { src.playbackRate = ttsRate; } catch(e){}   /* 🔊 رفتار (FIX ROUND 12) — صرف یہ راستہ (Gemini آواز)؛ Live کا اپنا راستہ (livePlayChunk) اچھوتا */
     currentSrc = src;
     let done = false;
     const finish = () => {
@@ -835,12 +1026,12 @@ function deviceSpeakAsync(text, forcedVoice){
     pendingDeviceResolvers.push(finish);
     try {
       const u = new SpeechSynthesisUtterance((text || '').slice(0, 600));
-      u.lang = ttsLangCode(text); u.rate = 1.0;
+      u.lang = ttsLangCode(text); u.rate = ttsRate;   /* 🔊 رفتار (FIX ROUND 12) */
       const v = forcedVoice || pickDeviceVoice(text, false);
       if (v) u.voice = v;
       u.onend = finish; u.onerror = finish;
       speechSynthesis.speak(u);
-      setTimeout(finish, Math.max(4000, (text || '').length * 200));
+      setTimeout(finish, Math.max(4000, (text || '').length * 200 / ttsRate));
     } catch(e){ finish(); }
   });
 }
@@ -1121,8 +1312,8 @@ function renderChips(){
     b.onclick = () => {
       const intl = normPhone(c.phone);
       addMsg('bot', c.name + ' کے لیے کیا کرنا ہے؟', { actions: [
-        { label: '📞 کال کریں', href: 'tel:+' + intl },
-        { label: '💬 واٹس ایپ کھولیں', href: 'https://wa.me/' + intl, green: true }
+        { label: '📞 Call', href: 'tel:+' + intl },
+        { label: '💬 Open WhatsApp', href: 'https://wa.me/' + intl, green: true }
       ]});
       speak(c.name + ' کے لیے بٹن دے دیے ہیں۔');
     };
@@ -1138,7 +1329,7 @@ function renderContactList(){
   contacts.forEach((c, i) => {
     const row = document.createElement('div'); row.className = 'contact-item';
     const s = document.createElement('span'); s.textContent = c.name + ' — ' + c.phone;
-    const del = document.createElement('button'); del.textContent = '✕ حذف'; del.title = 'یہ رابطہ حذف کریں';
+    const del = document.createElement('button'); del.textContent = '✕ Delete'; del.title = 'Delete this contact';
     del.onclick = () => {
       if (!confirm(c.name + ' (' + c.phone + ') — یہ رابطہ حذف کر دیں؟')) return;
       contacts.splice(i, 1); LS.set('za_contacts', contacts); renderContactList(); renderChips();
@@ -1217,11 +1408,11 @@ async function detectAction(raw){
     return body || 'السلام علیکم';
   }
   function callAction(name, phone){
-    return { label: '📞 کال کریں — ' + name, href: 'tel:+' + normPhone(phone), big: true };
+    return { label: '📞 Call — ' + name, href: 'tel:+' + normPhone(phone), big: true };
   }
   function msgAction(name, phone){
     const url = 'https://wa.me/' + normPhone(phone) + '?text=' + encodeURIComponent(extractMsgBody());
-    return { label: '🟢 WhatsApp کھولیں — ' + name + ' کو میسج بھیجیں', href: url, green: true, big: true };
+    return { label: '🟢 WhatsApp — Message ' + name, href: url, green: true, big: true };
   }
   async function actOn(contact){
     if (wantsCall){
@@ -1483,7 +1674,7 @@ async function askGeminiStream(contents, maxTok){
         sp.finish();
         await sp.promise;
       } else if (reply.length > 500){
-        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «کاپی» بٹن سے جہاں چاہیں لے جائیں۔');
+        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «Copy» بٹن سے جہاں چاہیں لے جائیں۔');
       } else {
         await speak(reply);
       }
@@ -1539,6 +1730,16 @@ async function askGemini(userText, image, fromVoice){
         lastErr = new Error('خالی جواب (' + model + ')');
       } catch(e2){ lastErr = e2; }
     }
+    let viaGroq = false;
+    if (!reply && groqKey && !image){
+      /* Gemini کی پوری چین رک گئی (کوٹہ 429 وغیرہ) — دوسرا دماغ Groq آزمائیں، بات نہ رکے۔
+         تصویر والی باری اس میں نہیں: Groq کو تصویر نہیں بھیجی جاتی۔ */
+      try {
+        setStatus('🔁 Gemini نہیں چلا — Groq سے جواب آ رہا ہے…');
+        const g = await groqComplete(systemPrompt(!!fromVoice), contents, maxTok);
+        if (g){ reply = g; viaGroq = true; }
+      } catch(e){ lastErr = e; }
+    }
     if (!reply) throw (lastErr || new Error('جواب نہیں ملا'));
     convoLang = detectLang(reply);
     setStatus('');
@@ -1546,10 +1747,11 @@ async function askGemini(userText, image, fromVoice){
     addMsg('bot', reply);
     if (reply.length > 500){
       /* لمبا متن (مثلاً اسکرپٹ) پورا نہیں سنایا جائے گا — صرف اطلاع بولی جائے گی */
-      await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «کاپی» بٹن سے جہاں چاہیں لے جائیں۔');
+      await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «Copy» بٹن سے جہاں چاہیں لے جائیں۔');
     } else {
       await speak(reply);
     }
+    if (viaGroq) setStatus('✅ یہ جواب Groq سے آیا — Gemini رک گیا تھا، بات Groq سے جاری رہی');
   } catch(e){
     setStatus('');
     if (image){
@@ -1996,7 +2198,7 @@ async function askGeminiAudioStream(contents){
         spk.finish();
         await spk.promise;
       } else if (reply.length > 500){
-        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «کاپی» بٹن سے جہاں چاہیں لے جائیں۔');
+        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «Copy» بٹن سے جہاں چاہیں لے جائیں۔');
       } else {
         await speak(reply);
       }
@@ -2055,7 +2257,7 @@ async function askGeminiAudioFallback(contents){
       pushHistory('model', reply);
       addMsg('bot', reply);
       if (reply.length > 500){
-        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «کاپی» بٹن سے جہاں چاہیں لے جائیں۔');
+        await speak('تیار ہے زاہد بھائی۔ پورا متن اسکرین پر آ گیا ہے — پڑھ لیں، اور «Copy» بٹن سے جہاں چاہیں لے جائیں۔');
       } else {
         await speak(reply);
       }
@@ -2368,7 +2570,7 @@ function liveMicBtnSpeaking(on){
   const mb = $('micBtn'); if (!mb) return;
   mb.classList.toggle('speaking', on);
   mb.textContent = on ? '⏹' : '🎤';
-  mb.title = on ? 'آواز روکیں — ٹوک کر بولیں' : 'بولیں';
+  mb.title = on ? 'Stop voice — tap to interrupt' : 'Speak';
 }
 function liveFlushPlayback(){
   liveSources.forEach(s => { try { s.onended = null; s.stop(); } catch(e){} });
@@ -2588,7 +2790,7 @@ function renderFacts(){
   facts.forEach((f, i) => {
     const row = document.createElement('div'); row.className = 'contact-item';
     const s = document.createElement('span'); s.textContent = f; s.setAttribute('dir', 'auto'); s.style.textAlign = 'start';
-    const del = document.createElement('button'); del.textContent = '✕ حذف'; del.title = 'یہ بات یادداشت سے حذف کریں';
+    const del = document.createElement('button'); del.textContent = '✕ Delete'; del.title = 'Delete this fact';
     del.onclick = () => {
       if (!confirm('یہ بات یادداشت سے حذف کر دیں؟\n«' + f + '»')) return;
       facts.splice(i, 1); LS.set('za_facts', facts); renderFacts();
@@ -2609,28 +2811,42 @@ function renderTimings(){
 }
 function openSettings(){
   $('keyIn').value = apiKey;
+  $('groqKeyIn').value = groqKey;
   $('nameIn').value = astName;
   $('langSel').value = langPref;
   $('modelSel').value = (chatModelPref && CHAT_MODELS.indexOf(chatModelPref) >= 0) ? chatModelPref : CHAT_MODELS[0];
   $('ttsFallbackToggle').checked = quotaFallback;
+  $('rateIn').value = ttsRate;
+  updateRateLabel();
   renderContactList();
   renderFacts();
   renderTimings();
+  renderChatList();
   $('settings').classList.add('open');
 }
 $('openSettings').onclick = openSettings;
 $('closeSettings').onclick = () => $('settings').classList.remove('open');
 $('saveSettings').onclick = () => {
   apiKey = $('keyIn').value.trim(); LS.set('za_key', apiKey);
+  groqKey = $('groqKeyIn').value.trim(); LS.set('za_groq_key', groqKey);
   astName = $('nameIn').value.trim() || 'سعد بیٹا'; LS.set('za_name', astName);
   langPref = $('langSel').value; LS.set('za_lang', langPref);
   chatModelPref = $('modelSel').value; LS.set('za_chat_model', chatModelPref);
   quotaFallback = $('ttsFallbackToggle').checked; LS.set('za_tts_fallback', quotaFallback);
+  ttsRate = clampRate(parseFloat($('rateIn').value)); LS.set('za_tts_rate', ttsRate); updateRateLabel();
   applyName();
   $('settings').classList.remove('open');
   setStatus('✅ ترتیبات محفوظ ہو گئیں');
   addMsg('bot', 'ترتیبات محفوظ ہو گئیں۔ اب آپ مجھے «' + assistantName() + '» کہہ کر بلا سکتے ہیں — مائیک دبا کر بات کریں۔');
 };
+/* 🔊 آواز کی رفتار — سلائیڈر ہلتے ہی محفوظ + لیبل تازہ (FIX ROUND 12) */
+function updateRateLabel(){ const v = $('rateVal'); if (v) v.textContent = (Math.round(ttsRate * 100) / 100) + 'x'; }
+$('rateIn').addEventListener('input', () => {
+  ttsRate = clampRate(parseFloat($('rateIn').value));
+  LS.set('za_tts_rate', ttsRate);
+  updateRateLabel();
+});
+$('newChatBtn').onclick = () => newChat();
 $('addContact').onclick = () => {
   const n = $('cName').value.trim(), p = $('cPhone').value.trim();
   if (!n || !p){ setStatus('نام اور نمبر دونوں لکھیں'); return; }
@@ -2672,8 +2888,10 @@ $('pickContacts').onclick = async () => {
   }
 };
 $('clearChat').onclick = () => {
-  history = []; saveHistory(); renderHistory();
-  convoSummary = ''; LS.set('za_summary', '');   /* تاریخ صاف ہو تو خلاصہ بھی صاف — یادداشت (حقائق) الگ بٹن سے صاف ہوتی ہے */
+  /* صرف موجودہ گفتگو صاف ہوتی ہے — باقی محفوظ گفتگوئیں اور یادداشت (حقائق) اچھوتی رہتی ہیں */
+  history = []; convoSummary = '';
+  const c = currentChat(); if (c){ c.title = 'New Chat'; c.autoTitle = true; }
+  saveHistory(); saveSummary(); renderHistory();
   $('settings').classList.remove('open');
   greet();
   updateBriefBtn();
@@ -2747,7 +2965,7 @@ $('briefBtn').onclick = runBriefing;
 /* ============ آپشن قطار — سرچ بار کے عین نیچے، اس کے نیچے اور کچھ نہیں ============ */
 function updateMuteUI(){
   const b = $('optMute'); if (!b) return;
-  b.textContent = muted ? '🔇 آواز بند' : '🔊 آواز';
+  b.textContent = muted ? '🔇 Voice Off' : '🔊 Voice';
   b.classList.toggle('off', muted);
 }
 $('optMute').onclick = () => {
