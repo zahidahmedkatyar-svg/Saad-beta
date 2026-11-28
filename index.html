@@ -30,9 +30,16 @@
     display:flex; flex-direction:column; gap:10px;
   }
   .msg {
-    max-width: 86%; padding: 10px 14px; border-radius: 16px;
+    position: relative;
+    max-width: 86%; padding: 10px 14px; padding-inline-end: 32px; border-radius: 16px;
     font-size: 17px; line-height: 1.7; white-space: pre-wrap; word-wrap: break-word;
   }
+  .del-btn {
+    position: absolute; top: 3px; inset-inline-end: 4px; width: 25px; height: 25px;
+    border: none; border-radius: 50%; background: rgba(0,0,0,.07); color: #999999;
+    font-size: 13px; line-height: 1; padding: 0; cursor: pointer;
+  }
+  .del-btn:active { background:#fbe9ec; color:#b00020; }
   .msg.user { background:#e9edf5; align-self: flex-start; border-bottom-right-radius: 4px; }
   .msg.bot  { background:#f4f4f4; align-self: flex-end;   border-bottom-left-radius: 4px; border:1px solid #dddddd; }
   .msg img { max-width: 100%; border-radius: 12px; display:block; margin-top:6px; }
@@ -60,8 +67,9 @@
     border-radius: 999px; padding: 7px 14px; font-size: 15px; cursor:pointer;
   }
   #composer {
-    flex: 0 0 auto; background:#f7f7f7; border-top:1px solid #dddddd;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background:#f7f7f7; border-top:1px solid #dddddd;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
   }
   #composer .row { display:flex; gap:8px; align-items:center; }
   #textIn {
@@ -75,16 +83,20 @@
   .round-btn.attached { background:#1fae54; color:#ffffff; border-color:#178a43; }
   #micBtn { background:#7c5cff; color:#ffffff; border-color:#5a3fd6; font-size:22px; box-shadow: 0 4px 14px rgba(124,92,255,.35); }
   #micBtn.listening { background: radial-gradient(circle at 35% 30%, #ff9a9a, #e53935 60%, #b71c1c); border-color:#ffb3b3; animation: pulse 1s infinite; }
-  #levelWrap { display:none; height:6px; background:#e6e6e6; border-radius:999px; margin-top:8px; overflow:hidden; }
+  #micBtn.speaking { background:#e53935; border-color:#b71c1c; box-shadow: 0 4px 14px rgba(229,57,53,.40); }
+  #levelWrap { display:none; height:6px; background:#e6e6e6; border-radius:999px; margin-bottom:8px; overflow:hidden; }
   #levelFill { height:100%; width:0%; background:#7c5cff; border-radius:999px; transition: width .08s linear; }
-  .callrow { display:flex; justify-content:center; margin-top:8px; }
   @keyframes pulse { 0%{transform:scale(1)} 50%{transform:scale(1.07)} 100%{transform:scale(1)} }
-  #callBtn, #callStopBtn {
-    border:none; border-radius: 999px; padding: 9px 24px; font-size: 16px; font-weight: 700; cursor: pointer; color:#fff;
+  /* آپشن قطار — سرچ بار کے عین نیچے ایک پتلی قطار، اس کے نیچے اور کچھ نہیں */
+  #optRow { display:flex; gap:6px; margin-top:8px; }
+  .opt-btn {
+    flex: 1 1 0; min-height: 44px; border:1px solid #c9c9c9; background:#ffffff; color:#111111;
+    border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; padding: 6px 2px;
   }
-  #callBtn { background:#1fae54; box-shadow: 0 4px 14px rgba(31,174,84,.30); }
-  #callStopBtn { display:none; background:#e53935; box-shadow: 0 4px 14px rgba(229,57,53,.30); }
-  #status { text-align:center; font-size: 14px; color:#555555; min-height: 20px; margin-top:6px; }
+  #callBtn { background:#1fae54; color:#fff; border-color:#178a43; }
+  #callStopBtn { background:#e53935; color:#fff; border-color:#b71c1c; }
+  .opt-btn.off { background:#fbe9ec; color:#b00020; border-color:#e3a7b3; }
+  #status { text-align:center; font-size: 14px; color:#555555; min-height: 20px; margin-bottom:6px; cursor:pointer; }
   /* Settings sheet */
   #settings {
     position: fixed; inset: 0; background: rgba(0,0,0,.45); display:none; z-index: 50;
@@ -131,6 +143,8 @@
 <div id="chips"></div>
 
 <div id="composer">
+  <div id="status" title="بولنے کے دوران یہاں یا مائیک کو چھوئیں — آواز رک جائے گی"></div>
+  <div id="levelWrap"><div id="levelFill"></div></div>
   <div class="row">
     <button class="round-btn" id="attachBtn" title="تصویر بھیجیں — گیلری سے چنیں">＋</button>
     <input type="file" id="fileIn" accept="image/*" hidden>
@@ -139,12 +153,14 @@
     <button class="round-btn" id="micBtn" title="بولیں">🎤</button>
     <button class="round-btn" id="sendBtn" title="بھیجیں">➤</button>
   </div>
-  <div id="levelWrap"><div id="levelFill"></div></div>
-  <div class="callrow">
-    <button id="callBtn" title="کال موڈ">📞 کال موڈ</button>
-    <button id="callStopBtn" title="کال ختم کریں">📵 کال ختم کریں</button>
+  <div id="optRow">
+    <button class="opt-btn" id="callBtn" title="کال موڈ">📞 کال موڈ</button>
+    <button class="opt-btn" id="callStopBtn" title="کال ختم کریں" style="display:none">📵 کال ختم</button>
+    <button class="opt-btn" id="optImg" title="تصویر بنائیں">🖼️ تصویر</button>
+    <button class="opt-btn" id="optContacts" title="رابطے">📇 رابطے</button>
+    <button class="opt-btn" id="optMute" title="بولی ہوئی آواز آن/بند">🔊 آواز</button>
+    <button class="opt-btn" id="optSettings" title="ترتیبات">⚙️ ترتیبات</button>
   </div>
-  <div id="status"></div>
 </div>
 
 <div id="settings">
@@ -184,7 +200,7 @@
     <h3>📲 ہوم اسکرین پر لگائیں</h3>
     <div class="hint">اگر یہ لنک کسی اور ایپ کے اندر کھلا ہے (مثلاً Muse ایپ یا واٹس ایپ کے اندر) تو وہاں «Add to Home Screen» نظر نہیں آئے گا۔ طریقہ: یہ لنک کاپی کریں، فون کی <b>Chrome</b> ایپ میں کھولیں، پھر اوپر ⁝ (تین نقطے) مینیو سے <b>«Add to Home screen / Install app»</b> دبائیں — «سعد بیٹا» کا آئیکن ہوم اسکرین پر آ جائے گا اور ایپ پوری اسکرین پر کھلے گی۔</div>
 
-    <h3>📇 رابطے (کال اور میسج کے لیے)</h3>
+    <h3 id="contactsHead">📇 رابطے (کال اور میسج کے لیے)</h3>
     <button class="save" id="pickContacts" style="background:#1fae54; margin-top:4px;">📇 فون سے رابطے منتخب کریں — ایک ساتھ کئی</button>
     <div class="hint" id="pickHint">اوپر والا بٹن دبائیں تو فون کی اپنی رابطوں والی اسکرین کھلے گی — جن جن کو شامل کرنا ہو ان پر نشان لگا کر «ہو گیا» دبا دیں، سب ایک ساتھ یہاں آ جائیں گے۔ نیچے والا فارم بھی موجود ہے، چاہیں تو ایک ایک کر کے بھی شامل کر سکتے ہیں۔</div>
     <div class="hint">جسے کال/میسج کرنا ہو اس کا نام اور نمبر یہاں شامل کریں۔ نمبر اس طرح لکھیں: 03001234567</div>
@@ -339,9 +355,28 @@ function addMsg(role, text, opts){
     });
     d.appendChild(row);
   }
+  /* 🗑 حذف: ہر بلبلے کے کونے میں چھوٹا ✕ — ایک ٹیپ، پیغام اسکرین سے بھی گیا
+     اور محفوظ تاریخ سے بھی (نقش ملا تو)۔ کوئی تصدیقی سوال نہیں۔ */
+  const del = document.createElement('button');
+  del.className = 'del-btn'; del.textContent = '✕'; del.title = 'یہ پیغام حذف کریں';
+  del.onclick = () => deleteBubble(d, role);
+  d.appendChild(del);
   chatEl.appendChild(d);
   chatEl.scrollTop = chatEl.scrollHeight;
   return d;
+}
+/* بلبلہ حذف کریں: DOM سے ہٹائیں + تاریخ میں آخری ملتا ہوا اندراج (کردار + متن)
+   بھی ہٹا کر محفوظ کریں — تاکہ صفحہ دوبارہ کھلنے پر بھی وہ پیغام واپس نہ آئے۔ */
+function deleteBubble(el, role){
+  const txtEl = el.querySelector('.txt');
+  const text = txtEl ? txtEl.textContent : '';
+  el.remove();
+  const hRole = role === 'user' ? 'user' : 'model';
+  for (let i = history.length - 1; i >= 0; i--){
+    if (history[i].role === hRole && history[i].text === text){
+      history.splice(i, 1); saveHistory(); break;
+    }
+  }
 }
 function saveHistory(){ LS.set('za_history', history.slice(-40)); }
 function pushHistory(role, text){ history.push({role, text}); saveHistory(); }
@@ -364,13 +399,23 @@ let pendingPlayResolvers = [];
 let pendingDeviceResolvers = [];
 let lastTTSModel = LS.get('za_tts_ok', '');   /* آخری کامیاب TTS ماڈل (محفوظ) — اگلی بار پہلے یہی */
 let quotaFallback = LS.get('za_tts_fallback', true);   /* مردانہ آواز کا کوٹہ ختم ہو تو فون کی آواز؟ (طے شدہ: آن) */
+let muted = LS.get('za_muted', false);   /* آپشن قطار کا 🔊 سوئچ: آن ہو تو بولی ہوئی آواز بند (صرف لکھا جواب) */
 let speakInFlight = 0;
 let speakWaiters = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function speakStarted(){ speakInFlight++; }
+function speakStarted(){ speakInFlight++; updateSpeakUI(); }
 function speakEnded(){
   speakInFlight--;
   if (speakInFlight <= 0){ speakInFlight = 0; const w = speakWaiters; speakWaiters = []; w.forEach(r => { try { r(); } catch(e){} }); }
+  updateSpeakUI();
+}
+/* بولنے کے دوران مائیک بٹن سرخ ⏹ بن جاتا ہے — ایک ٹیپ اور آواز اسی لمحے بند */
+function updateSpeakUI(){
+  const mb = $('micBtn'); if (!mb) return;
+  const sp = speakInFlight > 0;
+  mb.classList.toggle('speaking', sp);
+  mb.textContent = sp ? '⏹' : '🎤';
+  mb.title = sp ? 'آواز روکیں' : 'بولیں';
 }
 function waitSpeechIdle(){ if (!speakInFlight) return Promise.resolve(); return new Promise(r => speakWaiters.push(r)); }
 function ensureCtx(){
@@ -589,7 +634,7 @@ async function answerDeviceFallback(text){
 }
 /* بولیں — وعدہ (Promise) اس وقت پورا ہوتا ہے جب آواز مکمل ختم ہو جائے (کال موڈ اسی پر چلتا ہے) */
 async function speak(text){
-  if (!text) return;
+  if (!text || muted) return;
   stopSpeaking();
   const my = speakToken;
   speakStarted();
@@ -608,7 +653,7 @@ async function speak(text){
       if (i + 1 < segs.length) nextBuf = fetchTTSBuf(segs[i + 1]);
       if (my !== speakToken) return;
       if (!buf) continue;
-      setStatus('');
+      setStatus('🔊 بول رہا ہوں… روکنے کے لیے مائیک چھوئیں');
       played = true;
       await playBuffer(buf);
     }
@@ -634,13 +679,14 @@ function createSpeakStream(){
   const promise = (async () => {
     let played = false, ui = 0, fetched = null;
     try {
-      if (!apiKey || !ensureCtx()){
-        /* WebAudio/Key نہ ہو تو سارے ٹکڑے جمع کر کے آخر میں ڈیوائس آواز سے بولیں */
+      if (muted || !apiKey || !ensureCtx()){
+        /* آواز بند ہو، یا WebAudio/Key نہ ہو: ٹکڑے صرف نکالیں (میوٹ میں کچھ نہ بولیں؛
+           ورنہ سارے ٹکڑے جمع کر کے آخر میں ڈیوائس آواز سے بولیں) */
         while (!producerDone || ui < units.length){
           if (ui < units.length){ ui++; continue; }
           await new Promise(r => { wake = r; });
         }
-        if (my === speakToken && units.length) await answerDeviceFallback(units.join(' '));
+        if (!muted && my === speakToken && units.length) await answerDeviceFallback(units.join(' '));
         return;
       }
       setStatus('🔊 آواز تیار ہو رہی ہے…');
@@ -657,7 +703,7 @@ function createSpeakStream(){
         if (ui < units.length) fetched = fetchTTSBuf(units[ui]);
         if (my !== speakToken) break;
         if (!buf) continue;
-        setStatus('');
+        setStatus('🔊 بول رہا ہوں… روکنے کے لیے مائیک چھوئیں');
         played = true;
         await playBuffer(buf);
       }
@@ -863,8 +909,11 @@ function renderContactList(){
   contacts.forEach((c, i) => {
     const row = document.createElement('div'); row.className = 'contact-item';
     const s = document.createElement('span'); s.textContent = c.name + ' — ' + c.phone;
-    const del = document.createElement('button'); del.textContent = 'حذف';
-    del.onclick = () => { contacts.splice(i, 1); LS.set('za_contacts', contacts); renderContactList(); renderChips(); };
+    const del = document.createElement('button'); del.textContent = '✕ حذف'; del.title = 'یہ رابطہ حذف کریں';
+    del.onclick = () => {
+      if (!confirm(c.name + ' (' + c.phone + ') — یہ رابطہ حذف کر دیں؟')) return;
+      contacts.splice(i, 1); LS.set('za_contacts', contacts); renderContactList(); renderChips();
+    };
     row.appendChild(s); row.appendChild(del); box.appendChild(row);
   });
 }
@@ -1233,6 +1282,7 @@ async function askGemini(userText, image, fromVoice){
 const ACK_LINES = ['جی، سن لیا', 'ٹھیک ہے', 'جی زاہد بھائی'];
 let ackIdx = 0;
 async function instantAckWait(){
+  if (muted) return;   /* آواز بند ہو تو اقرار بھی خاموش — صرف «✓ سن لیا» اسٹیٹس نظر آئے گا */
   const line = ACK_LINES[ackIdx++ % ACK_LINES.length];
   try {
     /* 1) کیش موجود ہو تو Charon کی اپنی آواز — فوراً، اور وہی ایک آواز جو جواب کی ہے */
@@ -1744,11 +1794,8 @@ async function handleAudioTurn(blob, mime){
   await askGeminiAudioFallback(contents);
 }
 
-/* مائیک بٹن: ایک بار دبائیں → ریکارڈنگ شروع؛ بولنا ختم (خاموشی) ہو تو باری خود جائے گی؛
-   ریکارڈنگ کے دوران دوبارہ دبائیں تو اسی وقت بھیج دیں۔ کوئی براؤزر پہچان نہیں — گھنٹی نہیں بجتی۔ */
-$('micBtn').onclick = async () => {
-  if (callMode){ setStatus('📞 کال موڈ چل رہا ہے — ختم کرنے کے لیے «📵 کال ختم کریں» دبائیں'); return; }
-  if (recording){ if (recStopper) recStopper(null); return; }
+/* ون-شاٹ مائیک: ریکارڈ کریں → باری بھیجیں (کال موڈ سے باہر) */
+async function startOneShotMic(){
   if (!micSupported()){ setStatus('اس براؤزر میں آواز ریکارڈنگ کی سہولت نہیں — Chrome میں کھولیں، یا لکھ کر بھیجیں۔'); return; }
   stopSpeaking();
   const rec = await recordTurn({ maxMs: 30000, silenceMs: 1400, noSpeechMs: 7000 });
@@ -1758,7 +1805,27 @@ $('micBtn').onclick = async () => {
   if (rec.error || !rec.blob){ setStatus('آواز سمجھ نہیں آئی، دوبارہ کوشش کریں۔'); return; }
   setStatus('');
   await handleAudioTurn(rec.blob, rec.mime);
+}
+/* مائیک بٹن: ایک بار دبائیں → ریکارڈنگ شروع؛ بولنا ختم (خاموشی) ہو تو باری خود جائے گی؛
+   ریکارڈنگ کے دوران دوبارہ دبائیں تو اسی وقت بھیج دیں۔ کوئی براؤزر پہچان نہیں — گھنٹی نہیں بجتی۔
+   ⭐ بولنے کے دوران (مائیک سرخ ⏹ ہو تو) ایک ٹیپ = آواز اسی لمحے بند:
+   کال موڈ میں لوپ خود سننے پر واپس آ جاتا ہے؛ ون-شاٹ میں روک کر فوراً ریکارڈنگ
+   شروع ہو جاتی ہے — بالکل فون کال میں بیچ میں ٹوکنے جیسا۔ */
+$('micBtn').onclick = async () => {
+  if (speakInFlight > 0){
+    stopSpeaking();
+    setStatus('');
+    if (callMode) return;                 /* لوپ آواز ختم ہوتے ہی خود دوبارہ سنے گا */
+    await sleep(60);
+    if (!recording) startOneShotMic();    /* ٹوک کر اپنی بات شروع کریں */
+    return;
+  }
+  if (callMode){ setStatus('📞 کال موڈ چل رہا ہے — ختم کرنے کے لیے «📵 کال ختم» دبائیں'); return; }
+  if (recording){ if (recStopper) recStopper(null); return; }
+  startOneShotMic();
 };
+/* اسٹیٹس والا حصہ بھی بولنے کے دوران ٹیپ سے آواز روکتا ہے */
+$('status').onclick = () => { if (speakInFlight > 0){ stopSpeaking(); setStatus(''); } };
 
 /* ============ 📞 کال موڈ (Call Mode) ============
    ایک بار «📞 کال موڈ» دبائیں — پھر لوپ چلتا ہے: ریکارڈ کریں → جواب (آواز سمیت) →
@@ -1811,7 +1878,7 @@ function startCallMode(){
   stopSpeaking();
   callMode = true;
   updateCallUI();
-  addMsg('bot', '📞 کال موڈ شروع ہو گیا — اب بس بولتے جائیں: میں سنوں گا، آواز میں جواب دوں گا، پھر خود دوبارہ سننے لگوں گا۔ یہ کال خود بند نہیں ہوگی — خاموشی پر بھی میں سنتا رہوں گا؛ ختم کرنا ہو تو صرف «📵 کال ختم کریں» دبائیں۔');
+  addMsg('bot', '📞 کال موڈ شروع ہو گیا — اب بس بولتے جائیں: میں سنوں گا، آواز میں جواب دوں گا، پھر خود دوبارہ سننے لگوں گا۔ یہ کال خود بند نہیں ہوگی — خاموشی پر بھی میں سنتا رہوں گا؛ ختم کرنا ہو تو صرف «📵 کال ختم» دبائیں۔');
   callLoop();
 }
 function endCallMode(){
@@ -1900,6 +1967,35 @@ $('clearChat').onclick = () => {
   greet();
 };
 
+/* ============ آپشن قطار — سرچ بار کے عین نیچے، اس کے نیچے اور کچھ نہیں ============ */
+function updateMuteUI(){
+  const b = $('optMute'); if (!b) return;
+  b.textContent = muted ? '🔇 آواز بند' : '🔊 آواز';
+  b.classList.toggle('off', muted);
+}
+$('optMute').onclick = () => {
+  muted = !muted; LS.set('za_muted', muted);
+  if (muted) stopSpeaking();
+  updateMuteUI();
+  setStatus(muted ? '🔇 بولی ہوئی آواز بند — جواب اب صرف لکھ کر آئے گا' : '🔊 بولی ہوئی آواز آن ہے');
+};
+$('optImg').onclick = () => { $('imgBtn').click(); };
+$('optContacts').onclick = () => {
+  openSettings();
+  setTimeout(() => { const h = $('contactsHead'); if (h) h.scrollIntoView({ block: 'start' }); }, 60);
+};
+$('optSettings').onclick = openSettings;
+
+/* کمپوزر اسکرین کے بالکل نیچے کنارے پر فکسڈ ہے — باڈی کو اتنی ہی نیچے پیڈنگ
+   دیں جتنی کمپوزر کی اونچائی ہے، تاکہ آخری پیغام/چپس اس کے پیچھے نہ چھپیں۔
+   اونچائی بدلے (اسٹیٹس/لیول بار) تو ResizeObserver خود پیڈنگ تازہ کر دیتا ہے۔ */
+function syncComposerPad(){
+  const c = $('composer'); if (!c) return;
+  document.body.style.paddingBottom = c.offsetHeight + 'px';
+}
+if ('ResizeObserver' in window){ try { new ResizeObserver(syncComposerPad).observe($('composer')); } catch(e){} }
+window.addEventListener('resize', syncComposerPad);
+
 /* ============ Init ============ */
 function greet(){
   addMsg('bot', 'السلام علیکم زاہد بھائی! میں «' + assistantName() + '» ہوں، آپ کا ذاتی اسسٹنٹ۔ ' +
@@ -1908,6 +2004,8 @@ function greet(){
 }
 applyName();
 updateCallUI();
+updateMuteUI();
+syncComposerPad();
 renderChips();
 if (history.length) renderHistory(); else greet();
 if ('speechSynthesis' in window){ try { speechSynthesis.getVoices(); } catch(e){} }
