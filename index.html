@@ -128,6 +128,11 @@
   .addrow { display:flex; gap:8px; margin-top:10px; }
   .addrow input { flex:1; }
   .addrow button { flex:0 0 auto; background:#1fae54; color:#fff; border:none; border-radius:10px; padding: 0 16px; font-size:16px; font-weight:700; cursor:pointer; }
+  /* ☀️ بریفنگ گولی — چیٹ کے اوپر، صرف خالی/پہلی حالت میں نظر آتی ہے */
+  #briefBtn {
+    display:none; align-self:center; margin: 8px auto 0; background:#fff7e0; color:#7a5200;
+    border:1px solid #e8c96a; border-radius:999px; padding:8px 22px; font-size:15px; font-weight:700; cursor:pointer;
+  }
 </style>
 </head>
 <body>
@@ -140,6 +145,7 @@
 </header>
 
 <div id="chat"></div>
+<button id="briefBtn" title="آج کی بریفنگ سنیں">☀️ آج کی بریفنگ</button>
 <div id="chips"></div>
 
 <div id="composer">
@@ -211,6 +217,16 @@
       <button id="addContact">شامل کریں</button>
     </div>
 
+    <h3>🧠 یادداشت — جو باتیں میں نے آپ کے بارے میں یاد رکھیں</h3>
+    <div class="hint">بات چیت سے میں مستقل باتیں (پسند، منصوبے، رشتے، اہم نام) خود یاد رکھتا ہوں تاکہ اگلی بار دہرانا نہ پڑے۔ کوئی بات غلط ہو تو یہاں سے حذف کر دیں۔</div>
+    <div id="factList"></div>
+    <button class="save" id="clearFacts" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ ساری یادداشت صاف کریں</button>
+
+    <h3>⏱️ باری کے اوقات (رفتار کی جانچ)</h3>
+    <div class="hint" id="timingBox" style="white-space:pre-wrap;">ابھی کوئی ناپ نہیں۔</div>
+
+    <button class="save" id="briefSettings" style="background:#f5a623; margin-top:16px;">☀️ آج کی بریفنگ سنیں</button>
+
     <button class="save" id="saveSettings">✅ محفوظ کریں</button>
     <button class="save" id="closeSettings" style="background:#e8e8e8; color:#111111; margin-top:10px;">واپس جائیں</button>
     <button class="save" id="clearChat" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ بات چیت صاف کریں</button>
@@ -230,6 +246,8 @@ let langPref = LS.get('za_lang', 'auto');            // طے شدہ زبان: 'a
 let convoLang = 'ur';                                // موجودہ گفتگو کی زبان: 'ur' | 'sd' | 'hi' | 'en'
 let contacts = LS.get('za_contacts', []);           // [{name, phone}]
 let history  = LS.get('za_history', []);             // [{role:'user'|'model', text}]
+let facts    = LS.get('za_facts', []);               /* 🧠 یادداشت: بات چیت سے سیکھی ہوئی مستقل باتیں (FIX ROUND 8) */
+let convoSummary = LS.get('za_summary', '');         /* پرانی گفتگو کا خلاصہ — دھاگا ٹوٹنے سے بچاتا ہے (FIX ROUND 8) */
 /* ماڈلز — زاہد بھائی کی key پر تصدیق شدہ (28 نومبر 2026)۔ پرانا gemini-2.5-flash نئے صارفین کے لیے بند ہو چکا ہے (404)۔
    کوئی ماڈل ناکام ہو تو ایپ خود اگلا آزماتی ہے۔ */
 const CHAT_MODELS = ['gemini-3.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'];
@@ -281,6 +299,12 @@ function systemPrompt(forVoice){
     'اسی زبان میں جس میں زاہد بھائی نے موضوع دیا ہے (اردو / سندھی عربی رسم الخط / ہندی / انگریزی English)، سادہ زبان، چھوٹے فقروں اور بات چیت کے انداز میں، آخر تک مکمل۔ اسکرپٹ آدھا مت چھوڑو۔ ' +
     'ہاں، اگر وہ صرف آؤٹ لائن یا خلاصہ مانگیں تو وہی دو۔ عام بات چیت میں جواب مختصر رکھو، مگر اسکرپٹ مانگنے پر پوری لمبائی میں لکھو۔' +
     ' عمل کا قاعدہ (بہت اہم): تم خود کوئی کال نہیں کر سکتے اور کوئی میسج نہیں بھیج سکتے — ایپ صرف تیار بٹن دیتی ہے؛ زاہد بھائی بٹن دبائیں تو WhatsApp یا ڈائلر کھلتا ہے اور وہاں ان کے Send یا کال کے بٹن دبانے سے عمل مکمل ہوتا ہے۔ اس لیے کال یا میسج کے بارے میں کبھی یہ مت کہو: «بھیج دیا»، «کال کر دی»، «ہو گیا»۔ ہمیشہ یوں کہو: «میسج تیار ہے — نیچے سبز بٹن دبائیں، WhatsApp میں اسی کی چیٹ کھلے گی، وہاں Send دبا دیں تو میسج جائے گا»۔';
+  /* متحرک سیاق (FIX ROUND 8): ہر باری کے ساتھ آج کی تاریخ/دن/وقت — تاکہ «آج کیا دن ہے؟» جیسے سوال درست ہوں */
+  sp += ' ' + nowLine();
+  /* 🧠 یادداشت: پچھلی گفتگوؤں سے سیکھی ہوئی مستقل باتیں — فطری استعمال، فہرست کی طرح دہرانا نہیں */
+  if (facts.length){
+    sp += ' زاہد بھائی کے بارے میں تمہاری یادداشت (پچھلی گفتگوؤں سے سیکھی ہوئی مستقل باتیں — ان کا فطری استعمال کرو، فہرست کی طرح مت دہراؤ): ' + facts.join('؛ ') + '۔';
+  }
   if (forVoice){
     /* فون پر بات چیت جیسا قدرتی انداز: آواز والے جواب کی شروعات زاہد بھائی کی بات کے
        ایک بہت مختصر دہراؤ سے — پھر فوراً اصل جواب۔ صرف ایک مختصر شق، تاکہ پہلے جملے
@@ -292,6 +316,15 @@ function systemPrompt(forVoice){
 
 /* ============ Languages: mirror rule (Urdu / Sindhi / Hindi / English) ============ */
 /* ترتیبات کی طے شدہ زبان کا نام — زبان واضح نہ ہو تو جواب اسی میں شروع ہوگا */
+/* آج کی تاریخ/دن/وقت کی سطر (Asia/Karachi، اردو صورت) — ہر درخواست کے ساتھ جاتی ہے */
+function nowLine(){
+  try {
+    const d = new Date();
+    const df = new Intl.DateTimeFormat('ur-PK', { timeZone: 'Asia/Karachi', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const tf = new Intl.DateTimeFormat('ur-PK', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
+    return 'آج کی تاریخ اور وقت (پاکستان): ' + df.format(d) + ' — ' + tf.format(d) + '۔';
+  } catch(e){ return ''; }
+}
 function defaultLangName(){
   if (langPref === 'sd') return 'سندھی';
   if (langPref === 'hi') return 'ہندی';
@@ -403,6 +436,185 @@ let muted = LS.get('za_muted', false);   /* آپشن قطار کا 🔊 سوئچ
 let speakInFlight = 0;
 let speakWaiters = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ================================================================
+   ⭐ FIX ROUND 8 — OpenJarvis مطالعے سے لی گئی بہتریاں
+   (1) ہر نیٹ ورک کال پر وقت کی حد + چوکیدار — «رک جاتا ہے» کا اصل علاج
+   (2) یادداشت (حقائق) کی تہہ — باری کے بعد پس منظر میں Lite ماڈل سے اخذ
+   (3) متحرک سیاق + پرانی گفتگو کا خلاصہ — خام slice(-20) کٹ ختم
+   (4) 429 پر اسی ماڈل پر مختصر backoff-retry
+   (5) باری کے اوقات کا لاگ — اگلی شکایت اندازے کے بجائے ناپ پر
+   ================================================================ */
+const genUrl = (model, stream) => 'https://generativelanguage.googleapis.com/v1beta/models/' + model + (stream ? ':streamGenerateContent?alt=sse' : ':generateContent');
+
+/* --- (1)+(4) وقت کی حد والی fetch: ہر کوشش AbortController سے بندھی؛
+   حد ٹوٹے تو «نیٹ سست» کی اطلاع + timeout غلطی (کالر اگلا ماڈل لے گا)۔
+   429/503 آئے تو 2–4 سیکنڈ رک کر اسی ماڈل پر ایک اور کوشش، پھر نتیجہ واپس۔ --- */
+let netSlowNoteAt = 0;
+function noteNetSlow(){
+  const now = Date.now();
+  if (now - netSlowNoteAt < 8000) return;   /* بار بار ایک ہی اطلاع نہیں */
+  netSlowNoteAt = now;
+  try { setStatus('نیٹ سست — دوبارہ کوشش ہو رہی ہے…'); } catch(e){}
+}
+async function fetchRetry429(url, init, timeoutMs, extSignal){
+  const attempt = async () => {
+    const ctl = new AbortController();
+    const to = setTimeout(() => { try { ctl.abort(); } catch(e){} }, timeoutMs || 25000);
+    const onExt = () => { try { ctl.abort(); } catch(e){} };
+    if (extSignal){ if (extSignal.aborted) onExt(); else extSignal.addEventListener('abort', onExt); }
+    try {
+      return await fetch(url, Object.assign({}, init, { signal: ctl.signal }));
+    } catch(e){
+      if (e && e.name === 'AbortError'){ noteNetSlow(); const err = new Error('timeout'); err.code = 'timeout'; throw err; }
+      throw e;
+    } finally {
+      clearTimeout(to);
+      if (extSignal) extSignal.removeEventListener('abort', onExt);
+    }
+  };
+  let res = await attempt();
+  if (res && (res.status === 429 || res.status === 503)){
+    noteNetSlow();
+    await sleep(2000 + Math.floor(Math.random() * 2000));
+    res = await attempt();
+  }
+  return res;
+}
+/* اسٹریمنگ چوکیدار: مقررہ خاموشی (طے شدہ 12s) تک کوئی ٹکڑا نہ آئے تو اسٹریم کاٹ کر
+   غلطی پھینکیں — کالر اگلا ماڈل/فال بیک لے گا۔ باری کبھی ہمیشہ کے لیے نہیں اٹکتی۔ */
+async function readWithWatchdog(reader, ctl, silenceMs){
+  let timer = null;
+  const timeoutP = new Promise((_, rej) => {
+    timer = setTimeout(() => {
+      try { ctl.abort(); } catch(e){}
+      try { reader.cancel(); } catch(e){}
+      noteNetSlow();
+      const err = new Error('stream silence'); err.code = 'silence'; rej(err);
+    }, silenceMs || 12000);
+  });
+  const rp = reader.read();
+  rp.catch(() => {});
+  try { return await Promise.race([rp, timeoutP]); }
+  finally { clearTimeout(timer); }
+}
+
+/* --- (5) باری کے اوقات: بھیجنا → نقل → پہلا لفظ → پہلی آواز (سیکنڈ، ایک اعشاریہ) --- */
+let turnTimings = LS.get('za_timings', []);   /* آخری ~20 باریاں */
+let turnClock = null;
+function turnBegin(){ if (!turnClock) turnClock = { t0: performance.now(), transcript: 0, first: 0, audio: 0 }; }
+function turnMark(kind){ if (turnClock && !turnClock[kind]) turnClock[kind] = performance.now(); }
+function turnDone(){
+  if (!turnClock) return;
+  const c = turnClock; turnClock = null;
+  const sec = t => t ? Math.round((t - c.t0) / 100) / 10 : 0;
+  turnTimings.push({ at: Date.now(), listen: sec(c.transcript), first: sec(c.first), audio: sec(c.audio) });
+  if (turnTimings.length > 20) turnTimings = turnTimings.slice(-20);
+  LS.set('za_timings', turnTimings);
+  try { updateBriefBtn(); } catch(e){}
+}
+
+/* --- (2) یادداشت (حقائق): نقل/قریبی بات دوبارہ شامل نہیں ہوتی؛ حد ~40 --- */
+function normFact(s){
+  return (s || '').toLowerCase().replace(/[\s۔.,,؛:؛«»"'!?؟\-]/g, '').trim();
+}
+function mergeFacts(list){
+  let added = 0;
+  for (const raw of (list || [])){
+    const f = String(raw || '').replace(/^[\d.)\-•*\s]+/, '').trim().slice(0, 200);
+    if (f.length < 4) continue;
+    const k = normFact(f);
+    if (!k) continue;
+    let dup = false;
+    for (const ex of facts){
+      const ek = normFact(ex);
+      if (ek && (ek === k || ek.indexOf(k) >= 0 || k.indexOf(ek) >= 0)){ dup = true; break; }
+    }
+    if (dup) continue;
+    facts.push(f); added++;
+  }
+  if (facts.length > 40) facts = facts.slice(-40);
+  if (added) LS.set('za_facts', facts);
+  return added;
+}
+let factsBusy = false;
+async function extractFactsBg(userText, modelText){
+  if (factsBusy || !apiKey) return;
+  if (!userText || userText.length < 4) return;
+  factsBusy = true;
+  try {
+    const prompt = 'From the exchange below, extract DURABLE facts about the user (Zahid) that are worth remembering long-term: ' +
+      'preferences, family/relationships, plans, projects, routines, important names. NOT one-off questions, greetings or temporary states. ' +
+      'Reply with each fact as ONE short line in simple Urdu (at most 15 words), no numbering, no extra text. ' +
+      'If there is nothing durable, reply exactly: NONE\n\nUser said: ' + userText.slice(0, 800) + '\nAssistant replied: ' + modelText.slice(0, 800);
+    const res = await fetchRetry429(genUrl('gemini-3.1-flash-lite'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 220, temperature: 0 } })
+    }, 15000);
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
+    const ans = parts.map(p => p.text || '').join('').trim();
+    if (!ans || /^none$/i.test(ans)) return;
+    mergeFacts(ans.split(/[\n]+/));
+  } catch(e){ /* پس منظر کام — ناکامی خاموش، گفتگو پر کوئی اثر نہیں */ }
+  finally { factsBusy = false; }
+}
+
+/* --- (3) خلاصہ: تاریخ 24 سے بڑھے تو سب سے پرانے (لمبائی − 20) پیغامات کا خلاصہ
+   بنا کر وہ prefix تاریخ سے نکال دیں — گفتگو کا دھاگا نہیں ٹوٹتا۔ --- */
+function summaryCut(len){ return len > 24 ? len - 20 : 0; }
+let summarizeBusy = false;
+async function maybeSummarize(){
+  if (summarizeBusy || !apiKey) return;
+  const cut = summaryCut(history.length);
+  if (!cut) return;
+  summarizeBusy = true;
+  try {
+    const chunk = history.slice(0, cut);
+    const convo = chunk.map(m => (m.role === 'user' ? 'زاہد بھائی: ' : 'اسسٹنٹ: ') + m.text).join('\n').slice(0, 6000);
+    const prompt = 'اس گفتگو کا مختصر خلاصہ اردو میں لکھو (زیادہ سے زیادہ 6 سطریں) — اہم باتیں، فیصلے، موضوعات اور نام محفوظ رکھو، غیر ضروری تفصیل چھوڑ دو۔' +
+      (convoSummary ? '\nپچھلا خلاصہ (اس نئے خلاصے میں ضم کر دو): ' + convoSummary : '') + '\n\nگفتگو:\n' + convo;
+    const res = await fetchRetry429(genUrl('gemini-3.1-flash-lite'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 400, temperature: 0.3 } })
+    }, 20000);
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
+    const text = parts.map(p => p.text || '').join('').trim();
+    if (!text) return;
+    /* حفاظت: خلاصے کے دوران prefix بدلا نہ ہو (حذف وغیرہ) تو ہی کاٹیں */
+    if (history.length > cut && history[cut - 1] === chunk[chunk.length - 1]){
+      convoSummary = text.slice(0, 1200); LS.set('za_summary', convoSummary);
+      history.splice(0, cut);
+      saveHistory();
+    }
+  } catch(e){ /* خلاصہ نہ بھی بنے تو خام ونڈو سے کام چلتا رہے گا */ }
+  finally { summarizeBusy = false; }
+}
+/* درخواست کے contents: خلاصہ (ہو تو) بطور پس منظر جوڑا + آخری 20 پیغامات */
+function buildContents(){
+  const msgs = [];
+  if (convoSummary){
+    msgs.push({ role: 'user', parts: [{ text: '[پس منظر: ہماری پچھلی گفتگو کا خلاصہ — ' + convoSummary + ']' }] });
+    msgs.push({ role: 'model', parts: [{ text: 'ٹھیک ہے، یہ سب باتیں مجھے یاد ہیں۔' }] });
+  }
+  return msgs.concat(history.slice(-20).map(m => ({ role: m.role, parts: [{ text: m.text }] })));
+}
+/* باری مکمل ہونے پر سیکھنا: خلاصہ تازہ کریں + آخری تبادلے سے حقائق اخذ کریں (دونوں پس منظر میں) */
+function scheduleLearning(){
+  try {
+    maybeSummarize();
+    const a = history[history.length - 1], u = history[history.length - 2];
+    if (!a || !u || a.role !== 'model' || u.role !== 'user') return;
+    if (u.text.indexOf('🎤') === 0) return;
+    if (/بٹن دیا|بٹن دیے/.test(a.text)) return;   /* ایکشن والی خلاصہ سطروں سے حقائق نہیں */
+    extractFactsBg(u.text, a.text);
+  } catch(e){}
+}
 function speakStarted(){ speakInFlight++; updateSpeakUI(); }
 function speakEnded(){
   speakInFlight--;
@@ -502,7 +714,7 @@ function splitForTTS(text){
 async function fetchTTSRaw(segText){
   for (const model of ttsChain()){
     try {
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      const res = await fetchRetry429('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
@@ -512,7 +724,7 @@ async function fetchTTSRaw(segText){
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } }
           }
         })
-      });
+      }, 15000);
       if (!res.ok) throw new Error('tts ' + res.status);
       const data = await res.json();
       const part = data.candidates[0].content.parts.find(p => p.inlineData);
@@ -629,7 +841,7 @@ function quotaNote(spoken){
 }
 async function answerDeviceFallback(text){
   if (!text) return;
-  if (quotaFallback){ quotaNote(true); await deviceSpeakAsync(text); }
+  if (quotaFallback){ quotaNote(true); turnMark('audio'); await deviceSpeakAsync(text); }
   else quotaNote(false);
 }
 /* بولیں — وعدہ (Promise) اس وقت پورا ہوتا ہے جب آواز مکمل ختم ہو جائے (کال موڈ اسی پر چلتا ہے) */
@@ -655,6 +867,7 @@ async function speak(text){
       if (!buf) continue;
       setStatus('🔊 بول رہا ہوں… روکنے کے لیے مائیک چھوئیں');
       played = true;
+      turnMark('audio');   /* پہلی آواز کا وقت (FIX ROUND 8) */
       await playBuffer(buf);
     }
     if (my === speakToken) setStatus('');
@@ -705,6 +918,7 @@ function createSpeakStream(){
         if (!buf) continue;
         setStatus('🔊 بول رہا ہوں… روکنے کے لیے مائیک چھوئیں');
         played = true;
+        turnMark('audio');   /* پہلی آواز کا وقت (FIX ROUND 8) */
         await playBuffer(buf);
       }
       if (!played && my === speakToken && units.length) await answerDeviceFallback(units.join(' '));
@@ -859,12 +1073,12 @@ async function llmMatchContact(text){
     'If none match, reply NONE.';
   for (const model of chatChain()){
     try {
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      const res = await fetchRetry429('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }],
                                generationConfig: { maxOutputTokens: 80, temperature: 0 } })
-      });
+      }, 15000);
       if (!res.ok) continue;
       const data = await res.json();
       const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
@@ -1049,13 +1263,22 @@ function generateImage(prompt){
   const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
               '?width=1024&height=1024&nologo=true&seed=' + seed;
   const img = new Image();
+  let imgDone = false;
+  /* تصویر کی لوڈ پر بھی وقت کی حد (FIX ROUND 8) — سست نیٹ پر «بن رہی ہے» ہمیشہ کے لیے نہیں اٹکتی */
+  const imgTimer = setTimeout(() => {
+    if (imgDone) return; imgDone = true;
+    setStatus('');
+    addMsg('bot', 'معذرت، تصویر وقت پر نہیں بن سکی — نیٹ سست لگ رہا ہے، دوبارہ کوشش کریں۔');
+  }, 30000);
   img.onload = () => {
+    if (imgDone) return; imgDone = true; clearTimeout(imgTimer);
     setStatus('');
     addMsg('bot', 'یہ رہی تصویر:', { img: url });
     history.push({ role: 'model', text: 'تصویر بنا دی: ' + prompt, img: url }); saveHistory();
     speak('تصویر تیار ہے۔');
   };
   img.onerror = () => {
+    if (imgDone) return; imgDone = true; clearTimeout(imgTimer);
     setStatus('');
     addMsg('bot', 'معذرت، تصویر نہیں بن سکی۔ نیٹ چیک کر کے دوبارہ کوشش کریں۔');
     speak('تصویر نہیں بن سکی۔');
@@ -1140,8 +1363,12 @@ async function askGeminiStream(contents, maxTok){
   }
   for (const model of voiceChatChain()){
     let full = '', pending = '';
+    /* اسٹریم کا چوکیدار (FIX ROUND 8): شروع کی حد 25s، ٹکڑوں کے درمیان خاموشی کی حد 12s،
+       پوری اسٹریم کی آخری حد 180s — خاموش اسٹریم اٹکتی نہیں، اگلا ماڈل/فال بیک چلتا ہے */
+    const streamCtl = new AbortController();
+    setTimeout(() => { try { streamCtl.abort(); } catch(e){} }, 180000);
     try {
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
+      const res = await fetchRetry429('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
@@ -1149,13 +1376,13 @@ async function askGeminiStream(contents, maxTok){
           contents: contents,
           generationConfig: { maxOutputTokens: maxTok, temperature: 0.7 }
         })
-      });
+      }, 25000, streamCtl.signal);
       if (!res.ok || !res.body) throw new Error('stream HTTP ' + res.status);
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let sseBuf = '';
       while (true){
-        const chunk = await reader.read();
+        const chunk = await readWithWatchdog(reader, streamCtl, 12000);
         if (chunk.done) break;
         sseBuf += dec.decode(chunk.value, { stream: true });
         let nl;
@@ -1171,6 +1398,7 @@ async function askGeminiStream(contents, maxTok){
           const txt = parts.map(p => p.text || '').join('');
           if (!txt) continue;
           full += txt; pending += txt;
+          turnMark('first');   /* پہلے لفظ کا وقت (FIX ROUND 8) */
           ensureLive();
           if (liveText) liveText.textContent = full;
           chatEl.scrollTop = chatEl.scrollHeight;
@@ -1215,7 +1443,7 @@ async function askGemini(userText, image, fromVoice){
     return;
   }
   setStatus('🤔 سوچ رہا ہوں…');
-  const contents = history.slice(-20).map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+  const contents = buildContents();   /* خلاصہ (ہو تو) + آخری 20 — FIX ROUND 8 */
   /* بھیجی گئی تصویر آخری (موجودہ) سوال کے ساتھ inline_data کے طور پر — ماڈل اسے دیکھ کر جواب دے گا */
   if (image && contents.length){
     contents[contents.length - 1].parts.push({ inline_data: { mime_type: image.mime, data: image.b64 } });
@@ -1231,7 +1459,7 @@ async function askGemini(userText, image, fromVoice){
     let reply = '', lastErr = null;
     for (const model of chatChain()){
       try {
-        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+        const res = await fetchRetry429('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
@@ -1239,7 +1467,7 @@ async function askGemini(userText, image, fromVoice){
             contents: contents,
             generationConfig: { maxOutputTokens: maxTok, temperature: 0.7 }
           })
-        });
+        }, 25000);
         if (!res.ok){
           const errTxt = await res.text();
           throw new Error('HTTP ' + res.status + ' ' + errTxt.slice(0, 120));
@@ -1247,7 +1475,7 @@ async function askGemini(userText, image, fromVoice){
         const data = await res.json();
         const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
         reply = parts.map(p => p.text || '').join('').trim();
-        if (reply){ lastChatOk = model; LS.set('za_chat_ok', model); break; }
+        if (reply){ lastChatOk = model; LS.set('za_chat_ok', model); turnMark('first'); break; }
         lastErr = new Error('خالی جواب (' + model + ')');
       } catch(e2){ lastErr = e2; }
     }
@@ -1302,6 +1530,7 @@ async function instantAckWait(){
 
 async function handleUserText(text, fromVoice){
   let t = (text || '').trim();
+  turnClock = null; turnBegin(); turnMark('transcript');   /* اوقات کا ناپ شروع (FIX ROUND 8) */
   /* 📷 زیرِ التواء تصویر ہو تو اگلا سوال (بولا/لکھا) اسی تصویر کے ساتھ جائے گا — ایک بار، پھر صاف */
   if (pendingImage){
     const img = pendingImage; pendingImage = null; updateAttachUI();
@@ -1314,16 +1543,18 @@ async function handleUserText(text, fromVoice){
     convoLang = detectLang(t);
     pushHistory('user', t);
     await askGemini(t, img, fromVoice);
+    turnDone(); scheduleLearning();
     return;
   }
-  if (!t) return;
+  if (!t){ turnClock = null; return; }
   convoLang = detectLang(t);
   addMsg('user', t);
   setStatus(fromVoice ? '✓ سن لیا — جواب آ رہا ہے…' : '🤔 سوچ رہا ہوں…');
   if (fromVoice) await instantAckWait();
-  if (await detectAction(t)) return;   /* actions record their own history lines */
+  if (await detectAction(t)){ turnDone(); return; }   /* actions record their own history lines */
   pushHistory('user', t);
   await askGemini(t, null, fromVoice);
+  turnDone(); scheduleLearning();
 }
 
 /* ============ 📷 تصویر بھیجنا (گیلری سے) ============
@@ -1589,8 +1820,11 @@ async function askGeminiAudioStream(contents){
   }
   for (const model of voiceChatChain()){
     let rawAll = '', answerFull = '', ansPending = '', transcriptDone = false;
+    /* اسٹریم کا چوکیدار (FIX ROUND 8) — خاموش اسٹریم اٹکتی نہیں */
+    const streamCtl = new AbortController();
+    setTimeout(() => { try { streamCtl.abort(); } catch(e){} }, 180000);
     try {
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
+      const res = await fetchRetry429('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':streamGenerateContent?alt=sse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
@@ -1598,13 +1832,13 @@ async function askGeminiAudioStream(contents){
           contents: contents,
           generationConfig: { maxOutputTokens: 4096, temperature: 0.7 }
         })
-      });
+      }, 25000, streamCtl.signal);
       if (!res.ok || !res.body) throw new Error('stream HTTP ' + res.status);
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let sseBuf = '', streamDone = false;
       while (!streamDone){
-        const chunk = await reader.read();
+        const chunk = await readWithWatchdog(reader, streamCtl, 12000);
         if (chunk.done) break;
         sseBuf += dec.decode(chunk.value, { stream: true });
         let nl;
@@ -1620,12 +1854,14 @@ async function askGeminiAudioStream(contents){
           const txt = parts.map(p => p.text || '').join('');
           if (!txt) continue;
           rawAll += txt;
+          turnMark('first');   /* پہلے لفظ کا وقت (FIX ROUND 8) */
           if (!transcriptDone){
             /* نقل والی سطر ابھی مکمل نہیں — اگلے ٹکڑے کا انتظار (سطر کے آخر کا \n چاہیے) */
             if (rawAll.indexOf('\n') < 0) continue;
             /* پسِ منظر فلٹر: ماڈل نے IGNORE کہا — نہ بلبلہ، نہ آواز، بس خاموشی سے ختم */
             if (isIgnoreText(rawAll)){ try { await reader.cancel(); } catch(e){} setStatus(''); return 'ignore'; }
             const sp = splitTranscriptLine(rawAll);
+            turnMark('transcript');   /* نقل مکمل ہونے کا وقت (FIX ROUND 8) */
             if (sp.transcript === null){
               /* ماڈل نے 🗣️ سطر نہیں دی — ساری عبارت جواب ہے */
               userEl = addMsg('user', '🎤 (آواز کا پیغام)');
@@ -1654,6 +1890,7 @@ async function askGeminiAudioStream(contents){
       if (!transcriptDone){
         /* پورا جواب ایک ہی سطر میں آیا — نقل/جواب اب الگ کریں */
         const sp = splitTranscriptLine(rawAll);
+        turnMark('transcript');   /* نقل مکمل ہونے کا وقت (FIX ROUND 8) */
         /* پسِ منظر فلٹر: پورا جواب یا اس کا جوابی حصہ IGNORE ہے — خاموشی سے ختم (کوئی بلبلہ/آواز نہیں) */
         if (isIgnoreText(rawAll) || isIgnoreText(sp.answer)){ setStatus(''); return 'ignore'; }
         if (!sp.transcript && !sp.answer) throw new Error('خالی جواب (' + model + ')');
@@ -1716,7 +1953,7 @@ async function askGeminiAudioStream(contents){
 async function askGeminiAudioFallback(contents){
   for (const model of voiceChatChain()){
     try {
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      const res = await fetchRetry429('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
@@ -1724,7 +1961,7 @@ async function askGeminiAudioFallback(contents){
           contents: contents,
           generationConfig: { maxOutputTokens: 4096, temperature: 0.7 }
         })
-      });
+      }, 25000);
       if (!res.ok) continue;
       const data = await res.json();
       const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
@@ -1733,6 +1970,7 @@ async function askGeminiAudioFallback(contents){
       /* پسِ منظر فلٹر: ماڈل نے IGNORE کہا — نہ بلبلہ، نہ آواز، خاموشی سے ختم */
       if (isIgnoreText(full)){ setStatus(''); return; }
       lastChatOk = model; LS.set('za_chat_ok', model);
+      turnMark('first'); turnMark('transcript');   /* اوقات کا ناپ (FIX ROUND 8) */
       const sp = splitTranscriptLine(full);
       let fbUserEl = null;
       if (sp.transcript === null){
@@ -1775,23 +2013,25 @@ async function handleAudioTurn(blob, mime){
     openSettings();
     return;
   }
+  turnBegin();   /* ناپ شروع — مائیک والے راستے نے پہلے سے شروع کیا ہو تو وہی گھڑی چلے گی */
   setStatus('✓ سن لیا — جواب آ رہا ہے…');
   await instantAckWait();
   let b64 = '';
   try { b64 = await blobToB64(blob); } catch(e){}
-  if (!b64){ addMsg('bot', 'آواز تیار نہیں ہو سکی — دوبارہ مائیک دبا کر بولیں۔'); return; }
+  if (!b64){ addMsg('bot', 'آواز تیار نہیں ہو سکی — دوبارہ مائیک دبا کر بولیں۔'); turnDone(); return; }
   const parts = [{ text: AUDIO_TURN_INSTRUCTION }, { inline_data: { mime_type: mime, data: b64 } }];
   if (pendingImage){
     const img = pendingImage; pendingImage = null; updateAttachUI();
     addMsg('user', '📷 تصویر ساتھ بھیجی');
     parts.push({ inline_data: { mime_type: img.mime, data: img.b64 } });
   }
-  const contents = history.slice(-20).map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+  const contents = buildContents();   /* خلاصہ (ہو تو) + آخری 20 — FIX ROUND 8 */
   contents.push({ role: 'user', parts });
   setStatus('🤔 سوچ رہا ہوں…');
-  try { if (await askGeminiAudioStream(contents)) return; } catch(e){}
+  try { if (await askGeminiAudioStream(contents)){ turnDone(); scheduleLearning(); return; } } catch(e){}
   setStatus('🤔 سوچ رہا ہوں…');
   await askGeminiAudioFallback(contents);
+  turnDone(); scheduleLearning();
 }
 
 /* ون-شاٹ مائیک: ریکارڈ کریں → باری بھیجیں (کال موڈ سے باہر) */
@@ -1804,6 +2044,7 @@ async function startOneShotMic(){
   if (rec.error === 'quiet'){ setStatus(''); return; }   /* پسِ منظر/دور کی آواز تھی — خاموشی سے ردّ، کوئی پیغام نہیں */
   if (rec.error || !rec.blob){ setStatus('آواز سمجھ نہیں آئی، دوبارہ کوشش کریں۔'); return; }
   setStatus('');
+  turnClock = null; turnBegin();   /* ناپ ریکارڈنگ ختم ہوتے ہی شروع — نقل/پہلی آواز تک کا اصل وقت */
   await handleAudioTurn(rec.blob, rec.mime);
 }
 /* مائیک بٹن: ایک بار دبائیں → ریکارڈنگ شروع؛ بولنا ختم (خاموشی) ہو تو باری خود جائے گی؛
@@ -1866,6 +2107,7 @@ async function callLoop(){
        گونج سے بچاؤ: handleAudioTurn جواب کی آواز مکمل ہونے تک رکتا ہے، اس کے بعد
        بھی کسی پسِ پردہ آواز کا انتظار + 300ms کا وقفہ — مائیک تبھی کھلتا ہے
        جب آواز پوری طرح ختم ہو چکی ہو، تاکہ اسسٹنٹ اپنی آواز خود نہ سن لے۔ */
+    turnClock = null; turnBegin();   /* اس باری کا ناپ شروع (FIX ROUND 8) */
     try { await handleAudioTurn(rec.blob, rec.mime); } catch(e){}
     await waitSpeechIdle();
     await sleep(300);
@@ -1899,6 +2141,37 @@ $('callStopBtn').onclick = () => {
 };
 
 /* ============ Settings ============ */
+/* 🧠 یادداشت کی فہرست — ہر حقیقت الگ ✕ حذف کے ساتھ؛ ساری صاف کرنے کا بٹن الگ */
+function renderFacts(){
+  const box = $('factList'); if (!box) return;
+  box.innerHTML = '';
+  if (!facts.length){
+    const d = document.createElement('div'); d.className = 'hint';
+    d.textContent = 'ابھی کوئی بات یاد نہیں رکھی — بات چیت کے ساتھ یہ فہرست خود بنتی جائے گی۔';
+    box.appendChild(d); return;
+  }
+  facts.forEach((f, i) => {
+    const row = document.createElement('div'); row.className = 'contact-item';
+    const s = document.createElement('span'); s.textContent = f; s.setAttribute('dir', 'auto'); s.style.textAlign = 'start';
+    const del = document.createElement('button'); del.textContent = '✕ حذف'; del.title = 'یہ بات یادداشت سے حذف کریں';
+    del.onclick = () => {
+      if (!confirm('یہ بات یادداشت سے حذف کر دیں؟\n«' + f + '»')) return;
+      facts.splice(i, 1); LS.set('za_facts', facts); renderFacts();
+    };
+    row.appendChild(s); row.appendChild(del); box.appendChild(row);
+  });
+}
+/* ⏱️ آخری باری کے اوقات — رفتار کی شکایت اب ناپ پر ہوگی */
+function renderTimings(){
+  const box = $('timingBox'); if (!box) return;
+  if (!turnTimings.length){ box.textContent = 'ابھی کوئی ناپ نہیں — ایک باری بات کر کے دیکھیں۔'; return; }
+  const last = turnTimings[turnTimings.length - 1];
+  const lines = [];
+  if (last.listen) lines.push('• نقل (سن کر لکھنا) تک: ' + last.listen + ' سیکنڈ');
+  if (last.first) lines.push('• پہلا لفظ آنے تک: ' + last.first + ' سیکنڈ');
+  if (last.audio) lines.push('• پہلی آواز تک: ' + last.audio + ' سیکنڈ');
+  box.textContent = 'آخری باری:\n' + (lines.length ? lines.join('\n') : '—') + '\n(کل ' + turnTimings.length + ' باریوں کا ریکارڈ محفوظ ہے)';
+}
 function openSettings(){
   $('keyIn').value = apiKey;
   $('nameIn').value = astName;
@@ -1906,6 +2179,8 @@ function openSettings(){
   $('modelSel').value = (chatModelPref && CHAT_MODELS.indexOf(chatModelPref) >= 0) ? chatModelPref : CHAT_MODELS[0];
   $('ttsFallbackToggle').checked = quotaFallback;
   renderContactList();
+  renderFacts();
+  renderTimings();
   $('settings').classList.add('open');
 }
 $('openSettings').onclick = openSettings;
@@ -1963,9 +2238,76 @@ $('pickContacts').onclick = async () => {
 };
 $('clearChat').onclick = () => {
   history = []; saveHistory(); renderHistory();
+  convoSummary = ''; LS.set('za_summary', '');   /* تاریخ صاف ہو تو خلاصہ بھی صاف — یادداشت (حقائق) الگ بٹن سے صاف ہوتی ہے */
   $('settings').classList.remove('open');
   greet();
+  updateBriefBtn();
 };
+$('clearFacts').onclick = () => {
+  if (!facts.length){ setStatus('یادداشت پہلے ہی خالی ہے'); return; }
+  if (!confirm('ساری یاد رکھی ہوئی باتیں صاف کر دیں؟')) return;
+  facts = []; LS.set('za_facts', facts); renderFacts();
+  setStatus('🧠 یادداشت صاف ہو گئی');
+};
+$('briefSettings').onclick = () => { $('settings').classList.remove('open'); runBriefing(); };
+
+/* ============ ☀️ بریفنگ (FIX ROUND 8 — OpenJarvis کے Morning Digest کی ہلکی صورت) ============
+   چیٹ خالی/پہلی حالت میں چیٹ کے اوپر پتلی گولی؛ ترتیبات میں بھی بٹن۔
+   مواد: آج کی تاریخ/دن (سسٹم پرامپٹ سے) + یادداشت (حقائق) + گفتگو کا خلاصہ —
+   4–6 سطریں، Charon کی آواز میں بھی اور بلبلے میں بھی۔
+   ای میل/کیلنڈر منسلک نہیں — بریفنگ میں ان کا ذکر سرے سے نہیں ہوتا۔ */
+function updateBriefBtn(){
+  const b = $('briefBtn'); if (!b) return;
+  b.style.display = history.length === 0 ? 'block' : 'none';
+}
+async function runBriefing(){
+  const b = $('briefBtn'); if (b) b.style.display = 'none';
+  if (!apiKey){
+    addMsg('bot', 'زاہد بھائی، بریفنگ کے لیے پہلے ⚙️ ترتیبات میں اپنی Gemini API Key ڈال دیں۔');
+    openSettings();
+    return;
+  }
+  turnClock = null; turnBegin(); turnMark('transcript');
+  setStatus('☀️ بریفنگ تیار ہو رہی ہے…');
+  pushHistory('user', '☀️ آج کی بریفنگ سناؤ');
+  const contents = buildContents();
+  const briefAsk = 'زاہد بھائی کے لیے آج کی مختصر بریفنگ بناؤ — 4 سے 6 سطریں، سادہ بول چال کی اردو میں۔ ' +
+    'شروعات «السلام علیکم زاہد بھائی» سے کرو، پھر آج کی تاریخ اور دن بتاؤ (اوپر سسٹم میں تاریخ و وقت دیا گیا ہے)، ' +
+    'پھر ان کی یادداشت والی باتوں اور پچھلی گفتگو کے خلاصے سے آج سے جُڑی کوئی نرم یاددہانی یا حوصلہ افزائی ہو تو فطری طور پر شامل کرو۔ ' +
+    'ای میل، کیلنڈر یا کسی منسلک سروس کا ذکر ہرگز نہ کرو — وہ منسلک نہیں ہیں۔ آخر میں ایک مختصر اچھی دعا۔';
+  if (contents.length) contents[contents.length - 1].parts[0].text += '\n' + briefAsk;
+  let reply = '';
+  for (const model of chatChain()){
+    try {
+      const res = await fetchRetry429(genUrl(model), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt(false) }] },
+          contents: contents,
+          generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
+        })
+      }, 25000);
+      if (!res || !res.ok) continue;
+      const data = await res.json();
+      const parts = (data.candidates && data.candidates[0] && data.candidates[0].content.parts) || [];
+      reply = parts.map(p => p.text || '').join('').trim();
+      if (reply){ lastChatOk = model; LS.set('za_chat_ok', model); break; }
+    } catch(e){ /* اگلا ماڈل */ }
+  }
+  setStatus('');
+  if (!reply){
+    addMsg('bot', '☀️ بریفنگ ابھی نہیں بن سکی — نیٹ چیک کر کے دوبارہ کوشش کریں۔');
+    turnDone();
+    return;
+  }
+  turnMark('first');
+  pushHistory('model', reply);
+  addMsg('bot', '☀️ آج کی بریفنگ\n\n' + reply);
+  await speak(reply);
+  turnDone(); scheduleLearning();
+}
+$('briefBtn').onclick = runBriefing;
 
 /* ============ آپشن قطار — سرچ بار کے عین نیچے، اس کے نیچے اور کچھ نہیں ============ */
 function updateMuteUI(){
@@ -2008,6 +2350,8 @@ updateMuteUI();
 syncComposerPad();
 renderChips();
 if (history.length) renderHistory(); else greet();
+updateBriefBtn();
+maybeSummarize();   /* محفوظ تاریخ لمبی ہو تو پس منظر میں خلاصہ تازہ کر لیں */
 if ('speechSynthesis' in window){ try { speechSynthesis.getVoices(); } catch(e){} }
 </script>
 <script>
