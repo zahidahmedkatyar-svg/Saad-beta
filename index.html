@@ -58,14 +58,6 @@
   }
   a.action-btn.green, button.action-btn.green { background:#1fae54; }
   .action-btn.big { display:block; width:100%; text-align:center; font-size:19px; padding:16px 20px; margin-top:6px; }
-  #chips {
-    flex: 0 0 auto; display:flex; gap:8px; overflow-x:auto; padding: 6px 12px;
-    background:#ffffff;
-  }
-  #chips .chip {
-    flex: 0 0 auto; background:#f0f0f0; border:1px solid #cccccc; color:#111111;
-    border-radius: 999px; padding: 7px 14px; font-size: 15px; cursor:pointer;
-  }
   #composer {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     background:#f7f7f7; border-top:1px solid #dddddd;
@@ -135,18 +127,42 @@
     display:none; align-self:center; margin: 8px auto 0; background:#fff7e0; color:#7a5200;
     border:1px solid #e8c96a; border-radius:999px; padding:8px 22px; font-size:15px; font-weight:700; cursor:pointer;
   }
-  /* 📞 Live کال موڈ (FIX ROUND 9) — داخلہ چیٹ کے اوپر والے حصے میں؛ نیچے والی
-     5-بٹن قطار بالکل نہیں چھیڑی گئی (زاہد بھائی کا Round 7 والا لاک برقرار) */
-  #liveBtn {
-    display:block; align-self:center; margin: 8px auto 0; background:#e9f9ee; color:#0d6e31;
-    border:1px solid #7ed491; border-radius:999px; padding:8px 22px; font-size:15px; font-weight:700; cursor:pointer;
-  }
-  #liveBar {
+  /* 📞 کال بار (FIX ROUND 13) — کال جاری ہو (Live ہو یا Classic) تو چیٹ کے اوپر
+     یہی ایک بار نظر آتی ہے: موڈ کا نام + Live/Classic سوئچ + End بٹن۔
+     الگ «Live Call Mode» گولی ختم — داخلہ صرف نیچے والے ایک 📞 Call Mode بٹن سے۔ */
+  #callBar {
     display:none; align-self:center; margin: 8px auto 0; background:#fdecec; color:#8f1010;
     border:1px solid #e3a7b3; border-radius:999px; padding:6px 8px 6px 16px; font-size:15px; font-weight:700;
-    align-items:center; gap:10px;
+    align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;
   }
-  #liveBar button { background:#d21f3c; color:#fff; border:none; border-radius:999px; padding:7px 16px; font-size:14px; font-weight:700; cursor:pointer; }
+  #callBar .seg { display:flex; background:#ffffff; border:1px solid #e3a7b3; border-radius:999px; overflow:hidden; }
+  #callBar .seg button { background:transparent; color:#8f1010; border:none; padding:6px 14px; font-size:14px; font-weight:700; cursor:pointer; }
+  #callBar .seg button.on { background:#7c5cff; color:#ffffff; }
+  #callEndBtn { background:#d21f3c; color:#fff; border:none; border-radius:999px; padding:7px 16px; font-size:14px; font-weight:700; cursor:pointer; }
+  /* ⚙️ ترتیبات — دو درجے (FIX ROUND 13، LIA والا انداز): پہلے گروپ شدہ فہرست،
+     ہر صف اپنا الگ صفحہ کھولتی ہے، ہر صفحے پر «‹ Back» */
+  .set-group { margin: 20px 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .8px; color:#888888; }
+  .set-row {
+    display:flex; align-items:center; gap:12px; width:100%; text-align:start;
+    background:#f7f7f7; border:1px solid #dddddd; border-radius: 12px;
+    padding: 12px 14px; margin-top: 8px; cursor:pointer; font-size:16px; color:#111111;
+  }
+  .set-row .sr-ic { font-size: 21px; flex:0 0 auto; }
+  .set-row .sr-tx { flex:1; display:flex; flex-direction:column; gap:1px; }
+  .set-row .sr-tx small { font-size: 13px; color:#666666; font-weight:400; }
+  .set-row .sr-ch { font-size: 22px; color:#aaaaaa; flex:0 0 auto; }
+  .set-page { display:none; }
+  .set-page.on { display:block; }
+  .page-head { display:flex; align-items:center; gap:10px; margin: 2px 0 6px; }
+  .page-head h3 { margin: 0; font-size: 18px; }
+  .back-btn {
+    flex:0 0 auto; background:#e8e8e8; color:#111111; border:1px solid #c9c9c9;
+    border-radius: 999px; padding: 7px 16px; font-size: 15px; font-weight: 700; cursor:pointer;
+  }
+  .contact-item .mini-act {
+    flex:0 0 auto; text-decoration:none; background:#eef7ee; border:1px solid #bfe3c6;
+    border-radius:8px; padding:5px 10px; font-size:15px;
+  }
 </style>
 </head>
 <body>
@@ -160,9 +176,7 @@
 
 <div id="chat"></div>
 <button id="briefBtn" title="Listen to today's briefing">☀️ Briefing</button>
-<button id="liveBtn" title="Live Call Mode — instant voice conversation">📞 Live Call Mode</button>
-<div id="liveBar"><span>🔴 Live Call On</span><button id="liveStopBtn" title="End the Live call">📵 End Live</button></div>
-<div id="chips"></div>
+<div id="callBar"><span id="callBarLabel">🔴 Live Call On</span><span class="seg"><button id="segLive" type="button" title="Live — instant voice conversation">Live</button><button id="segClassic" type="button" title="Classic — turn by turn call">Classic</button></span><button id="callEndBtn" title="End the call">📵 End</button></div>
 
 <div id="composer">
   <div id="status" title="بولنے کے دوران یہاں یا مائیک کو چھوئیں — آواز رک جائے گی"></div>
@@ -187,9 +201,28 @@
 
 <div id="settings">
   <div class="sheet">
+  <div id="setHome">
     <h2>⚙️ Settings</h2>
 
-    <h3>🔌 Connections</h3>
+    <div class="set-group">AI SETTINGS</div>
+    <button class="set-row" data-page="page-connections" type="button"><span class="sr-ic">🔌</span><span class="sr-tx"><b>Connections</b><small>Gemini key + Groq key</small></span><span class="sr-ch">›</span></button>
+    <button class="set-row" data-page="page-voice" type="button"><span class="sr-ic">🗣️</span><span class="sr-tx"><b>Voice &amp; Language</b><small>Voice, speed, call type</small></span><span class="sr-ch">›</span></button>
+    <button class="set-row" data-page="page-memory" type="button"><span class="sr-ic">💬</span><span class="sr-tx"><b>Chats &amp; Memory</b><small>History + Facts</small></span><span class="sr-ch">›</span></button>
+
+    <div class="set-group">APP SETTINGS</div>
+    <button class="set-row" data-page="page-contacts" type="button"><span class="sr-ic">📇</span><span class="sr-tx"><b>Contacts</b><small>Call &amp; WhatsApp list</small></span><span class="sr-ch">›</span></button>
+    <button class="set-row" data-page="page-timings" type="button"><span class="sr-ic">⏱️</span><span class="sr-tx"><b>Turn Timings</b><small>Last turn's speed record</small></span><span class="sr-ch">›</span></button>
+    <button class="set-row" data-page="page-briefing" type="button"><span class="sr-ic">☀️</span><span class="sr-tx"><b>Briefing</b><small>Today's briefing</small></span><span class="sr-ch">›</span></button>
+
+    <div class="set-group">ABOUT</div>
+    <button class="set-row" data-page="page-about" type="button"><span class="sr-ic">ℹ️</span><span class="sr-tx"><b>About</b><small>Version &amp; app info</small></span><span class="sr-ch">›</span></button>
+
+    <button class="save" id="saveSettings">✅ Save</button>
+    <button class="save" id="closeSettings" style="background:#e8e8e8; color:#111111; margin-top:10px;">Back</button>
+  </div>
+
+  <div class="set-page" id="page-connections">
+    <div class="page-head"><button class="back-btn" data-back type="button">‹ Back</button><h3>🔌 Connections</h3></div>
 
     <label>Gemini API Key</label>
     <input id="keyIn" type="password" placeholder="AIza…" dir="ltr">
@@ -210,7 +243,10 @@
     </select>
     <div class="hint">عام طور پر پہلا ہی رہنے دیں — کوئی ماڈل ناکام ہو تو ایپ خود اگلا آزما لیتی ہے، اور Gemini کی پوری چین رک جائے تو (Groq key ہو تو) جواب Groq سے آتا ہے۔</div>
 
-    <h3>🗣️ Voice &amp; Language</h3>
+  </div>
+
+  <div class="set-page" id="page-voice">
+    <div class="page-head"><button class="back-btn" data-back type="button">‹ Back</button><h3>🗣️ Voice &amp; Language</h3></div>
 
     <label>Language — default reply language</label>
     <select id="langSel">
@@ -232,10 +268,16 @@
     </label>
     <div class="hint">آن ہو تو: مردانہ آواز (Charon) کا روزانہ کوٹہ ختم ہونے پر گفتگو رکتی نہیں — فون کی اپنی آواز جواب بولتی رہتی ہے۔ بند کر دیں تو کوٹہ ختم ہونے پر آواز نہیں آئے گی، جواب صرف لکھ کر ملے گا۔ («سن لیا» والا اقرار ہمیشہ مردانہ آواز میں ہی آئے گا — اس پر یہ سوئچ لاگو نہیں۔)</div>
 
-    <h3>📲 Add to Home Screen</h3>
-    <div class="hint">اگر یہ لنک کسی اور ایپ کے اندر کھلا ہے (مثلاً Muse ایپ یا واٹس ایپ کے اندر) تو وہاں «Add to Home Screen» نظر نہیں آئے گا۔ طریقہ: یہ لنک کاپی کریں، فون کی <b>Chrome</b> ایپ میں کھولیں، پھر اوپر ⁝ (تین نقطے) مینیو سے <b>«Add to Home screen / Install app»</b> دبائیں — «سعد بیٹا» کا آئیکن ہوم اسکرین پر آ جائے گا اور ایپ پوری اسکرین پر کھلے گی۔</div>
+    <label>Call type — 📞 Call Mode button opens</label>
+    <select id="callTypeSel">
+      <option value="live">Live — instant voice conversation (Gemini Live)</option>
+      <option value="classic">Classic — turn by turn, like before</option>
+    </select>
+    <div class="hint">نیچے والا ایک ہی «📞 Call Mode» بٹن ہے — کال یہی سے شروع ہوتی ہے۔ Live میں گفتگو براہِ راست بہتی ہے (بیچ میں ٹوک بھی سکتے ہیں)؛ Classic میں باری باری بات ہوتی ہے۔ کال کے دوران اوپر والی بار سے بھی Live/Classic اسی وقت بدلا جا سکتا ہے۔ Live نہ چل سکے تو ایپ خود Classic پر آ جاتی ہے — گفتگو نہیں رکتی۔</div>
+  </div>
 
-    <h3 id="contactsHead">📇 Contacts</h3>
+  <div class="set-page" id="page-contacts">
+    <div class="page-head"><button class="back-btn" data-back type="button">‹ Back</button><h3>📇 Contacts</h3></div>
     <button class="save" id="pickContacts" style="background:#1fae54; margin-top:4px;">📇 Pick Contacts from Phone</button>
     <div class="hint" id="pickHint">اوپر والا بٹن دبائیں تو فون کی اپنی رابطوں والی اسکرین کھلے گی — جن جن کو شامل کرنا ہو ان پر نشان لگا کر «ہو گیا» دبا دیں، سب ایک ساتھ یہاں آ جائیں گے۔ نیچے والا فارم بھی موجود ہے، چاہیں تو ایک ایک کر کے بھی شامل کر سکتے ہیں۔</div>
     <div class="hint">جسے کال/میسج کرنا ہو اس کا نام اور نمبر یہاں شامل کریں۔ نمبر اس طرح لکھیں: 03001234567</div>
@@ -246,24 +288,42 @@
       <button id="addContact">Add</button>
     </div>
 
-    <h3>🧠 Facts</h3>
-    <div class="hint">بات چیت سے میں مستقل باتیں (پسند، منصوبے، رشتے، اہم نام) خود یاد رکھتا ہوں تاکہ اگلی بار دہرانا نہ پڑے۔ کوئی بات غلط ہو تو یہاں سے حذف کر دیں۔</div>
-    <div id="factList"></div>
-    <button class="save" id="clearFacts" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ Clear All Facts</button>
+  </div>
 
-    <h3>⏱️ Turn Timings</h3>
-    <div class="hint" id="timingBox" style="white-space:pre-wrap;">ابھی کوئی ناپ نہیں۔</div>
+  <div class="set-page" id="page-memory">
+    <div class="page-head"><button class="back-btn" data-back type="button">‹ Back</button><h3>💬 Chats &amp; Memory</h3></div>
 
     <h3>🕘 History</h3>
     <div class="hint">ہر گفتگو نام اور تاریخ کے ساتھ الگ محفوظ رہتی ہے۔ کسی پرانی گفتگو کو چھوئیں تو وہی کھل جائے گی — موجودہ گفتگو بھی محفوظ رہے گی۔ «New Chat» سے تازہ گفتگو شروع ہوتی ہے؛ پرانی ختم نہیں ہوتی۔ یادداشت (Facts) سب گفتگوؤں کے لیے ایک ہی رہتی ہے۔</div>
     <button class="save" id="newChatBtn" style="background:#1fae54; margin-top:4px;">➕ New Chat</button>
     <div id="chatList"></div>
-
-    <button class="save" id="briefSettings" style="background:#f5a623; margin-top:16px;">☀️ Today's Briefing</button>
-
-    <button class="save" id="saveSettings">✅ Save</button>
-    <button class="save" id="closeSettings" style="background:#e8e8e8; color:#111111; margin-top:10px;">Back</button>
     <button class="save" id="clearChat" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ Clear This Chat</button>
+
+    <h3>🧠 Facts</h3>
+    <div class="hint">بات چیت سے میں مستقل باتیں (پسند، منصوبے، رشتے، اہم نام) خود یاد رکھتا ہوں تاکہ اگلی بار دہرانا نہ پڑے۔ کوئی بات غلط ہو تو یہاں سے حذف کر دیں۔</div>
+    <div id="factList"></div>
+    <button class="save" id="clearFacts" style="background:#fbe9ec; color:#b00020; margin-top:10px;">🗑️ Clear All Facts</button>
+  </div>
+
+  <div class="set-page" id="page-timings">
+    <div class="page-head"><button class="back-btn" data-back type="button">‹ Back</button><h3>⏱️ Turn Timings</h3></div>
+    <div class="hint" id="timingBox" style="white-space:pre-wrap;">ابھی کوئی ناپ نہیں۔</div>
+  </div>
+
+  <div class="set-page" id="page-briefing">
+    <div class="page-head"><button class="back-btn" data-back type="button">‹ Back</button><h3>☀️ Briefing</h3></div>
+    <div class="hint">آج کی تاریخ، دن اور آپ کی یاد رکھی ہوئی باتوں سے بنی مختصر بریفنگ — سننے کے لیے نیچے بٹن دبائیں۔ یہی بریفنگ خالی چیٹ پر اوپر نظر آنے والی «☀️ Briefing» گولی سے بھی ملتی ہے۔</div>
+    <button class="save" id="briefSettings" style="background:#f5a623; margin-top:16px;">☀️ Today's Briefing</button>
+  </div>
+
+  <div class="set-page" id="page-about">
+    <div class="page-head"><button class="back-btn" data-back type="button">‹ Back</button><h3>ℹ️ About</h3></div>
+    <div class="hint" style="font-size:15px; color:#111111;">سعد بیٹا (Saad beta) — Zahid's personal assistant<br>Round 13 • 28 November 2026</div>
+    <div class="hint">آپ کی ساری معلومات — API keys، رابطے، گفتگوئیں اور یادداشت — صرف آپ کے اسی فون میں رہتی ہیں؛ کوئی اکاؤنٹ یا سرور درمیان میں نہیں۔ آواز: Gemini (Charon)؛ دماغ: Gemini، اور رکاوٹ پڑے تو Groq بیک اپ (key ہو تو)۔</div>
+
+    <h3>📲 Add to Home Screen</h3>
+    <div class="hint">اگر یہ لنک کسی اور ایپ کے اندر کھلا ہے (مثلاً Muse ایپ یا واٹس ایپ کے اندر) تو وہاں «Add to Home Screen» نظر نہیں آئے گا۔ طریقہ: یہ لنک کاپی کریں، فون کی <b>Chrome</b> ایپ میں کھولیں، پھر اوپر ⁝ (تین نقطے) مینیو سے <b>«Add to Home screen / Install app»</b> دبائیں — «سعد بیٹا» کا آئیکن ہوم اسکرین پر آ جائے گا اور ایپ پوری اسکرین پر کھلے گی۔</div>
+  </div>
   </div>
 </div>
 
@@ -1304,22 +1364,9 @@ async function llmMatchContact(text){
   }
   return [];
 }
-function renderChips(){
-  const box = $('chips'); box.innerHTML = '';
-  contacts.forEach(c => {
-    const b = document.createElement('button');
-    b.className = 'chip'; b.textContent = '📇 ' + c.name;
-    b.onclick = () => {
-      const intl = normPhone(c.phone);
-      addMsg('bot', c.name + ' کے لیے کیا کرنا ہے؟', { actions: [
-        { label: '📞 Call', href: 'tel:+' + intl },
-        { label: '💬 Open WhatsApp', href: 'https://wa.me/' + intl, green: true }
-      ]});
-      speak(c.name + ' کے لیے بٹن دے دیے ہیں۔');
-    };
-    box.appendChild(b);
-  });
-}
+/* (FIX ROUND 13) چیٹ کے اوپر مستقل رابطہ چپس ختم — زاہد بھائی نے دیکھا کہ محفوظ
+   نمبر چیٹ میں ہی نظر آتے رہتے ہیں۔ رابطوں کا انتظام اب صرف Settings → Contacts
+   میں ہے؛ گفتگو کے اندر صرف عمل والی چپس/بٹن آتے ہیں (قریبی ناموں پر askWhich)۔ */
 function renderContactList(){
   const box = $('contactList'); box.innerHTML = '';
   if (!contacts.length){
@@ -1328,13 +1375,16 @@ function renderContactList(){
   }
   contacts.forEach((c, i) => {
     const row = document.createElement('div'); row.className = 'contact-item';
-    const s = document.createElement('span'); s.textContent = c.name + ' — ' + c.phone;
+    const s = document.createElement('span'); s.textContent = c.name + ' — ' + c.phone; s.style.flex = '1';
+    const intl = normPhone(c.phone);
+    const call = document.createElement('a'); call.className = 'mini-act'; call.textContent = '📞'; call.title = 'Call ' + c.name; call.href = 'tel:+' + intl;
+    const wa = document.createElement('a'); wa.className = 'mini-act'; wa.textContent = '💬'; wa.title = 'WhatsApp ' + c.name; wa.href = 'https://wa.me/' + intl;
     const del = document.createElement('button'); del.textContent = '✕ Delete'; del.title = 'Delete this contact';
     del.onclick = () => {
       if (!confirm(c.name + ' (' + c.phone + ') — یہ رابطہ حذف کر دیں؟')) return;
-      contacts.splice(i, 1); LS.set('za_contacts', contacts); renderContactList(); renderChips();
+      contacts.splice(i, 1); LS.set('za_contacts', contacts); renderContactList();
     };
-    row.appendChild(s); row.appendChild(del); box.appendChild(row);
+    row.appendChild(s); row.appendChild(call); row.appendChild(wa); row.appendChild(del); box.appendChild(row);
   });
 }
 
@@ -2340,11 +2390,54 @@ $('status').onclick = () => { if (speakInFlight > 0){ stopSpeaking(); setStatus(
    دبائیں، یا مائیک کی اجازت ہی نہ ہو (تب صاف پیغام آتا ہے)۔
    بولتے وقت مائیک ہرگز نہیں چلتا، تاکہ اسسٹنٹ اپنی آواز خود نہ سن لے۔ */
 let callMode = false;
+/* 📞 کال کی قسم (FIX ROUND 13): ایک ہی «📞 Call Mode» بٹن — قسم یہاں طے ہوتی ہے:
+   'live' = Gemini Live (طے شدہ)، 'classic' = باری باری والا پرانا کال موڈ۔
+   Settings → Voice & Language میں «Call type» اور کال کے دوران اوپر والی بار کا
+   Live/Classic سوئچ — دونوں یہی ایک قدر بدلتے ہیں (za_call_type)۔ */
+let callType = LS.get('za_call_type', 'live') === 'classic' ? 'classic' : 'live';
 
 function updateCallUI(){
-  $('callBtn').style.display = callMode ? 'none' : '';
-  $('callStopBtn').style.display = callMode ? '' : 'none';
-  $('micBtn').style.opacity = callMode ? '0.45' : '1';
+  const inCall = callMode || liveOn;
+  $('callBtn').style.display = inCall ? 'none' : '';
+  $('callStopBtn').style.display = inCall ? '' : 'none';
+  $('micBtn').style.opacity = inCall ? '0.45' : '1';
+  updateCallBar();
+}
+/* کال بار: کال جاری ہو تو چیٹ کے اوپر — موڈ کا نام + Live/Classic سوئچ + End */
+function updateCallBar(){
+  const bar = $('callBar'); if (!bar) return;
+  const active = liveOn || callMode;
+  bar.style.display = active ? 'flex' : 'none';
+  if (!active) return;
+  $('callBarLabel').textContent = liveOn ? '🔴 Live Call On' : '📞 Call Mode On';
+  $('segLive').classList.toggle('on', liveOn);
+  $('segClassic').classList.toggle('on', callMode && !liveOn);
+}
+function setCallType(t, switchNow){
+  callType = (t === 'classic') ? 'classic' : 'live';
+  LS.set('za_call_type', callType);
+  const sel = $('callTypeSel'); if (sel) sel.value = callType;
+  updateCallBar();
+  if (!switchNow) return;
+  if (callType === 'live' && callMode && !liveOn){
+    endCallMode();
+    setStatus('🔀 Live موڈ پر بدلا جا رہا ہے…');
+    startLiveMode();
+  } else if (callType === 'classic' && liveOn){
+    endLiveMode();
+    setStatus('🔀 Classic موڈ پر بدلا جا رہا ہے…');
+    startCallMode();
+  }
+}
+/* جو کال چل رہی ہو (Live یا Classic) اسے بند کرنا — دونوں End بٹن یہی استعمال کرتے ہیں */
+function endAnyCall(){
+  if (liveOn){
+    endLiveMode();
+    addMsg('bot', '📞 کال ختم کر دی گئی۔ جب چاہیں نیچے «📞 Call Mode» دوبارہ دبا دیں۔');
+  } else if (callMode){
+    endCallMode();
+    addMsg('bot', '📞 کال ختم کر دی گئی۔ جب چاہیں نیچے «📞 Call Mode» دوبارہ دبا دیں۔');
+  }
 }
 async function callLoop(){
   while (callMode){
@@ -2384,7 +2477,7 @@ function startCallMode(){
   stopSpeaking();
   callMode = true;
   updateCallUI();
-  addMsg('bot', '📞 کال موڈ شروع ہو گیا — اب بس بولتے جائیں: میں سنوں گا، آواز میں جواب دوں گا، پھر خود دوبارہ سننے لگوں گا۔ یہ کال خود بند نہیں ہوگی — خاموشی پر بھی میں سنتا رہوں گا؛ ختم کرنا ہو تو صرف «📵 کال ختم» دبائیں۔');
+  addMsg('bot', '📞 کال موڈ (Classic) شروع ہو گیا — اب بس بولتے جائیں: میں سنوں گا، آواز میں جواب دوں گا، پھر خود دوبارہ سننے لگوں گا۔ یہ کال خود بند نہیں ہوگی — خاموشی پر بھی میں سنتا رہوں گا؛ ختم کرنا ہو تو «📵 End» دبائیں، اور اوپر والی بار سے Live موڈ پر بھی جا سکتے ہیں۔');
   callLoop();
 }
 function endCallMode(){
@@ -2397,12 +2490,9 @@ function endCallMode(){
   updateCallUI();
   setStatus('');
 }
-$('callBtn').onclick = startCallMode;
-$('callStopBtn').onclick = () => {
-  if (!callMode) return;
-  endCallMode();
-  addMsg('bot', '📞 کال ختم کر دی گئی۔ جب چاہیں 📞 کال موڈ دوبارہ دبا دیں۔');
-};
+/* ایک ہی کال بٹن (FIX ROUND 13): قسم (Live/Classic) کے مطابق صحیح نظام کھلتا ہے */
+$('callBtn').onclick = () => { if (callType === 'live') startLiveMode(); else startCallMode(); };
+$('callStopBtn').onclick = () => { endAnyCall(); };
 
 /* ============ 📞 Live کال موڈ (FIX ROUND 9) ============
    Gemini Live API — براؤزر WebSocket سے براہِ راست آواز کی گفتگو: مائیک کی آواز
@@ -2440,9 +2530,8 @@ let liveSuppressBot = false;    /* اس باری عمل کے بٹن آ گئے �
 let livePendingRotate = false;
 
 function updateLiveUI(){
-  $('liveBtn').style.display = liveOn ? 'none' : '';
-  $('liveBar').style.display = liveOn ? 'flex' : 'none';
   $('micBtn').style.opacity = liveOn ? '0.45' : (callMode ? '0.45' : '1');
+  updateCallUI();   /* نیچے والی قطار + کال بار بھی تازہ (FIX ROUND 13) */
 }
 /* Live کی نظام ہدایت: عام شخصیت + یادداشت (systemPrompt) + کال کے خاص اصول */
 function liveSystemPrompt(){
@@ -2473,7 +2562,7 @@ async function startLiveMode(){
   liveOn = true;
   liveModelIdx = 0; liveHandle = ''; liveReconnects = 0;
   updateLiveUI();
-  addMsg('bot', '📞 Live کال شروع ہو رہی ہے — جُڑتے ہی بولیں، جواب فوراً آواز میں آئے گا۔ بیچ میں بول کر آپ مجھے روک بھی سکتے ہیں۔ ختم کرنا ہو تو اوپر «📵 Live ختم کریں» دبائیں۔');
+  addMsg('bot', '📞 Live کال شروع ہو رہی ہے — جُڑتے ہی بولیں، جواب فوراً آواز میں آئے گا۔ بیچ میں بول کر آپ مجھے روک بھی سکتے ہیں۔ ختم کرنا ہو تو اوپر یا نیچے «📵 End» دبائیں؛ اوپر والی بار سے Classic موڈ پر بھی جا سکتے ہیں۔');
   startLiveMic();
   connectLive();
 }
@@ -2489,8 +2578,9 @@ function endLiveMode(){
   updateLiveUI();
   setStatus('');
 }
-$('liveBtn').onclick = startLiveMode;
-$('liveStopBtn').onclick = () => { endLiveMode(); addMsg('bot', '📞 Live کال ختم کر دی گئی۔ جب چاہیں «📞 Live کال موڈ» دوبارہ دبا دیں — عام 📞 کال موڈ بھی نیچے موجود ہے۔'); };
+$('callEndBtn').onclick = () => { endAnyCall(); };
+$('segLive').onclick = () => { if (!liveOn) setCallType('live', true); };
+$('segClassic').onclick = () => { if (!callMode || liveOn) setCallType('classic', true); };
 
 /* مائیک کی مسلسل روانی: 16kHz PCM — echoCancellation والا سلسلہ اوپر startLiveMode میں لیا گیا */
 function startLiveMic(){
@@ -2818,14 +2908,31 @@ function openSettings(){
   $('ttsFallbackToggle').checked = quotaFallback;
   $('rateIn').value = ttsRate;
   updateRateLabel();
+  $('callTypeSel').value = callType;
   renderContactList();
   renderFacts();
   renderTimings();
   renderChatList();
+  showSetHome();
   $('settings').classList.add('open');
 }
+/* ⚙️ دو درجے نیویگیشن (FIX ROUND 13): ہوم فہرست ↔ ذیلی صفحہ */
+function showSetPage(id){
+  $('setHome').style.display = 'none';
+  document.querySelectorAll('.set-page').forEach(p => p.classList.toggle('on', p.id === id));
+  $('settings').scrollTop = 0;
+}
+function showSetHome(){
+  document.querySelectorAll('.set-page').forEach(p => p.classList.remove('on'));
+  $('setHome').style.display = '';
+  $('settings').scrollTop = 0;
+}
+document.querySelectorAll('.set-row').forEach(r => { r.onclick = () => showSetPage(r.dataset.page); });
+document.querySelectorAll('[data-back]').forEach(b => { b.onclick = showSetHome; });
 $('openSettings').onclick = openSettings;
 $('closeSettings').onclick = () => $('settings').classList.remove('open');
+/* 📞 کال کی قسم — Settings کا انتخاب فوراً محفوظ (Save کا انتظار نہیں) */
+$('callTypeSel').addEventListener('change', () => { setCallType($('callTypeSel').value, false); });
 $('saveSettings').onclick = () => {
   apiKey = $('keyIn').value.trim(); LS.set('za_key', apiKey);
   groqKey = $('groqKeyIn').value.trim(); LS.set('za_groq_key', groqKey);
@@ -2852,7 +2959,7 @@ $('addContact').onclick = () => {
   if (!n || !p){ setStatus('نام اور نمبر دونوں لکھیں'); return; }
   contacts.push({ name: n, phone: p }); LS.set('za_contacts', contacts);
   $('cName').value = ''; $('cPhone').value = '';
-  renderContactList(); renderChips();
+  renderContactList();
 };
 /* فون سے ایک ساتھ کئی رابطے منتخب کرنا (Contact Picker API — Android Chrome) */
 $('pickContacts').onclick = async () => {
@@ -2879,7 +2986,7 @@ $('pickContacts').onclick = async () => {
       });
     });
     LS.set('za_contacts', contacts);
-    renderContactList(); renderChips();
+    renderContactList();
     setStatus(added ? ('✅ ' + added + ' رابطے شامل ہو گئے') : 'نئے رابطے نہیں ملے — سب پہلے سے موجود تھے');
     if (skipped && !added) setStatus('منتخب رابطوں میں نمبر نہیں ملا یا سب پہلے سے موجود تھے');
   } catch(e){
@@ -2977,7 +3084,7 @@ $('optMute').onclick = () => {
 $('optImg').onclick = () => { $('imgBtn').click(); };
 $('optContacts').onclick = () => {
   openSettings();
-  setTimeout(() => { const h = $('contactsHead'); if (h) h.scrollIntoView({ block: 'start' }); }, 60);
+  showSetPage('page-contacts');
 };
 $('optSettings').onclick = openSettings;
 
@@ -3002,7 +3109,6 @@ updateCallUI();
 updateLiveUI();
 updateMuteUI();
 syncComposerPad();
-renderChips();
 if (history.length) renderHistory(); else greet();
 updateBriefBtn();
 maybeSummarize();   /* محفوظ تاریخ لمبی ہو تو پس منظر میں خلاصہ تازہ کر لیں */
